@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp"
+    android:background="?attr/explorerCardBg">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Comprimir archivo(s)"
+        android:textSize="18sp"
+        android:textStyle="bold"
+        android:textColor="?attr/explorerTextPrimary" />
+
+    <EditText
+        android:id="@+id/etArchiveName"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:hint="Nombre del archivo comprimido"
+        android:textColor="?attr/explorerTextPrimary"
+        android:textColorHint="?attr/explorerTextSecondary"
+        android:singleLine="true" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:text="Formato de compresión"
+        android:textSize="13sp"
+        android:textColor="?attr/explorerTextSecondary" />
+
+    <RadioGroup
+        android:id="@+id/rgArchiveFormat"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp">
+
+        <RadioButton
+            android:id="@+id/rbZip"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="ZIP (.zip)"
+            android:checked="true"
+            android:textColor="?attr/explorerTextPrimary" />
+
+        <RadioButton
+            android:id="@+id/rbTarGz"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="TAR con GZIP (.tar.gz)"
+            android:textColor="?attr/explorerTextPrimary" />
+
+        <RadioButton
+            android:id="@+id/rbTar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="TAR estándar (.tar)"
+            android:textColor="?attr/explorerTextPrimary" />
+    </RadioGroup>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnCancel"
+            style="@style/Widget.MaterialComponents.Button.TextButton"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="@string/action_cancel"
+            android:textColor="?attr/explorerTextSecondary" />
+
+        <Button
+            android:id="@+id/btnCompress"
+            style="@style/Widget.MaterialComponents.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:text="@string/action_compress" />
+    </LinearLayout>
+
+</LinearLayout>

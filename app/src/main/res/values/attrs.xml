@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <attr name="explorerBgColor" format="color" />
+    <attr name="explorerCardBg" format="color" />
+    <attr name="explorerCardBorder" format="color" />
+    <attr name="explorerCardSelected" format="color" />
+    <attr name="explorerTextPrimary" format="color" />
+    <attr name="explorerTextSecondary" format="color" />
+    <attr name="explorerTopBarBg" format="color" />
+    <attr name="explorerDrawerBg" format="color" />
+    <attr name="explorerAccent" format="color" />
+</resources>

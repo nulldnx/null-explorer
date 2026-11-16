@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Explorer</string>
+    <string name="storage_internal">Almacenamiento interno</string>
+    <string name="storage_sd">Tarjeta SD</string>
+    <string name="section_storage">ALMACENAMIENTO</string>
+    <string name="section_network">RED Y NUBE</string>
+    <string name="action_add_connection">+ Conectar red / nube</string>
+
+    <!-- Menu -->
+    <string name="menu_new_folder">Nueva carpeta</string>
+    <string name="menu_sort">Ordenar por...</string>
+    <string name="menu_select_all">Seleccionar todo</string>
+    <string name="menu_theme">Temas</string>
+
+    <!-- Sorting -->
+    <string name="sort_name_asc">Nombre (A - Z)</string>
+    <string name="sort_name_desc">Nombre (Z - A)</string>
+    <string name="sort_date_desc">Fecha (más reciente)</string>
+    <string name="sort_date_asc">Fecha (más antigua)</string>
+    <string name="sort_size_desc">Tamaño (mayor a menor)</string>
+    <string name="sort_size_asc">Tamaño (menor a mayor)</string>
+    <string name="sort_type">Tipo de archivo</string>
+
+    <!-- Actions -->
+    <string name="action_copy">Copiar</string>
+    <string name="action_cut">Cortar</string>
+    <string name="action_paste">Pegar aquí</string>
+    <string name="action_delete">Eliminar</string>
+    <string name="action_rename">Renombrar</string>
+    <string name="action_share">Compartir</string>
+    <string name="action_compress">Comprimir</string>
+    <string name="action_extract">Extraer</string>
+    <string name="action_cancel">Cancelar</string>
+
+    <!-- Hidden Files Toast -->
+    <string name="hidden_files_shown">Archivos ocultos visibles</string>
+    <string name="hidden_files_hidden">Archivos ocultos no visibles</string>
+
+    <!-- Empty State -->
+    <string name="empty_folder">Esta carpeta está vacía</string>
+
+    <!-- Permissions -->
+    <string name="permission_required">Se requiere permiso de acceso a archivos para explorar el almacenamiento.</string>
+    <string name="grant_permission">Conceder permiso</string>
+</resources>

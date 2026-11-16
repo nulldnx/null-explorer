@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="?attr/explorerCardBg">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Conectar a Servidor FTP"
+            android:textSize="18sp"
+            android:textStyle="bold"
+            android:textColor="?attr/explorerTextPrimary" />
+
+        <EditText
+            android:id="@+id/etFtpName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:hint="Nombre para mostrar (opcional)"
+            android:textColor="?attr/explorerTextPrimary"
+            android:textColorHint="?attr/explorerTextSecondary"
+            android:singleLine="true" />
+
+        <EditText
+            android:id="@+id/etFtpHost"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Dirección del servidor o IP *"
+            android:textColor="?attr/explorerTextPrimary"
+            android:textColorHint="?attr/explorerTextSecondary"
+            android:singleLine="true" />
+
+        <EditText
+            android:id="@+id/etFtpPort"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Puerto (por defecto 21)"
+            android:text="21"
+            android:inputType="number"
+            android:textColor="?attr/explorerTextPrimary"
+            android:textColorHint="?attr/explorerTextSecondary"
+            android:singleLine="true" />
+
+        <EditText
+            android:id="@+id/etFtpUser"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Usuario (dejar vacío para anónimo)"
+            android:textColor="?attr/explorerTextPrimary"
+            android:textColorHint="?attr/explorerTextSecondary"
+            android:singleLine="true" />
+
+        <EditText
+            android:id="@+id/etFtpPassword"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Contraseña"
+            android:inputType="textPassword"
+            android:textColor="?attr/explorerTextPrimary"
+            android:textColorHint="?attr/explorerTextSecondary"
+            android:singleLine="true" />
+
+        <CheckBox
+            android:id="@+id/cbFtpPassive"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Modo pasivo (PASV)"
+            android:checked="true"
+            android:textColor="?attr/explorerTextPrimary" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnCancel"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/action_cancel"
+                android:textColor="?attr/explorerTextSecondary" />
+
+            <Button
+                android:id="@+id/btnConnect"
+                style="@style/Widget.MaterialComponents.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Conectar" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>
