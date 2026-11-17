@@ -332,21 +332,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun canNavigateUp(): Boolean {
-        val root = currentBackend.rootPath.trimEnd('/')
-        val current = currentPath.trimEnd('/')
-        return current.isNotEmpty() && current != root && current != "/"
+        return currentBackend.getParentPath(currentPath) != null
     }
 
     private fun navigateUp() {
-        if (!canNavigateUp()) {
+        val parent = currentBackend.getParentPath(currentPath)
+        if (parent == null) {
             binding.drawerLayout.openDrawer(GravityCompat.START)
             return
         }
-        val parent = currentPath.substringBeforeLast('/', "")
-        val target = if (parent.isEmpty()) {
-            if (currentBackend.type == StorageBackendType.LOCAL) currentBackend.rootPath else "/"
-        } else parent
-        loadDirectory(target)
+        loadDirectory(parent)
     }
 
     private fun loadDirectory(path: String) {
@@ -393,12 +388,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateHeaderTitles() {
-        val locationName = when {
-            currentPath == currentBackend.rootPath -> currentBackend.rootDisplayName
-            else -> currentPath.substringAfterLast('/')
-        }
-        binding.tvCurrentLocation.text = locationName.ifBlank { currentBackend.rootDisplayName }
-        binding.tvPathBreadcrumb.text = currentPath
+        binding.tvCurrentLocation.text = currentBackend.getDisplayName(currentPath)
+        binding.tvPathBreadcrumb.text = currentBackend.getBreadcrumb(currentPath)
     }
 
     private fun handleItemClick(item: StorageItem) {
@@ -1036,12 +1027,15 @@ class MainActivity : AppCompatActivity() {
                 if (hosts.isEmpty()) {
                     Toast.makeText(this@MainActivity, "No se encontraron servidores Samba activos en la red local", Toast.LENGTH_SHORT).show()
                 } else {
-                    val names = hosts.map { "${it.hostname} (${it.ip})" }.toTypedArray()
+                    val names = hosts.map { host ->
+                        if (host.hostname != host.ip) "${host.hostname} (${host.ip})" else host.ip
+                    }.toTypedArray()
                     AlertDialog.Builder(this@MainActivity)
                         .setTitle("Servidores encontrados")
                         .setItems(names) { _, which ->
-                            etHost.setText(hosts[which].ip)
-                            if (etName.text.isBlank()) etName.setText(hosts[which].hostname)
+                            val selected = hosts[which]
+                            etHost.setText(selected.ip)
+                            etName.setText(if (selected.hostname != selected.ip) selected.hostname else "")
                         }
                         .show()
                 }
@@ -1050,14 +1044,23 @@ class MainActivity : AppCompatActivity() {
 
         dialog.findViewById<Button>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
         dialog.findViewById<Button>(R.id.btnConnect).setOnClickListener {
-            val host = etHost.text.toString().trim()
-            val share = etShare.text.toString().trim()
+            var host = etHost.text.toString().trim()
+            var share = etShare.text.toString().trim()
             if (host.isEmpty()) {
                 etHost.error = "Ingresa la dirección o IP del servidor"
                 return@setOnClickListener
             }
+            if (share.isEmpty() && host.contains('/')) {
+                val parts = host.split('/', limit = 2)
+                host = parts[0]
+                share = parts[1]
+            } else if (share.isEmpty() && host.contains('\\')) {
+                val parts = host.replace('\\', '/').trim('/').split('/', limit = 2)
+                host = parts[0]
+                share = parts[1]
+            }
             if (share.isEmpty()) {
-                etShare.error = "Ingresa el nombre del recurso compartido"
+                etShare.error = "Ingresa el nombre del recurso compartido (ej. Public)"
                 return@setOnClickListener
             }
             val config = SmbConnectionConfig(

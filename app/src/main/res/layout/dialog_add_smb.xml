@@ -18,10 +18,22 @@
             android:textStyle="bold"
             android:textColor="@color/light_text_primary" />
 
-        <LinearLayout
+        <!-- 1. Display name -->
+        <EditText
+            android:id="@+id/etSmbName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
+            android:hint="Nombre de la conexión (ej. Mi PC)"
+            android:textColor="@color/light_text_primary"
+            android:textColorHint="@color/light_text_secondary"
+            android:singleLine="true" />
+
+        <!-- 2. Host or IP + Scan button -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -45,6 +57,7 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
+        <!-- 3. Share name -->
         <EditText
             android:id="@+id/etSmbShare"
             android:layout_width="match_parent"
@@ -55,26 +68,7 @@
             android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />
 
-        <EditText
-            android:id="@+id/etSmbName"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="Nombre para mostrar (opcional)"
-            android:textColor="@color/light_text_primary"
-            android:textColorHint="@color/light_text_secondary"
-            android:singleLine="true" />
-
-        <EditText
-            android:id="@+id/etSmbDomain"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:hint="Dominio / Grupo de trabajo (opcional)"
-            android:textColor="@color/light_text_primary"
-            android:textColorHint="@color/light_text_secondary"
-            android:singleLine="true" />
-
+        <!-- 4. User -->
         <EditText
             android:id="@+id/etSmbUser"
             android:layout_width="match_parent"
@@ -85,6 +79,7 @@
             android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />
 
+        <!-- 5. Password -->
         <EditText
             android:id="@+id/etSmbPassword"
             android:layout_width="match_parent"
@@ -96,6 +91,7 @@
             android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />
 
+        <!-- 6. Guest checkbox -->
         <CheckBox
             android:id="@+id/cbSmbGuest"
             android:layout_width="wrap_content"
@@ -103,6 +99,17 @@
             android:layout_marginTop="8dp"
             android:text="Acceso como invitado (Guest)"
             android:textColor="@color/light_text_primary" />
+
+        <!-- 7. Domain (optional) -->
+        <EditText
+            android:id="@+id/etSmbDomain"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:hint="Dominio / Grupo de trabajo (opcional)"
+            android:textColor="@color/light_text_primary"
+            android:textColorHint="@color/light_text_secondary"
+            android:singleLine="true" />
 
         <LinearLayout
             android:layout_width="match_parent"

@@ -18,4 +18,25 @@ interface StorageBackend {
     suspend fun openOutputStream(path: String): OutputStream?
     suspend fun exists(path: String): Boolean
     suspend fun disconnect() {}
+
+    fun getParentPath(currentPath: String): String? {
+        val trimmed = currentPath.trimEnd('/')
+        if (trimmed.isEmpty() || trimmed == rootPath.trimEnd('/')) return null
+        val parent = trimmed.substringBeforeLast('/', "")
+        return if (parent.isEmpty()) {
+            if (type == StorageBackendType.LOCAL) rootPath else "/"
+        } else parent
+    }
+
+    fun getDisplayName(path: String): String {
+        val trimmed = path.trimEnd('/')
+        val root = rootPath.trimEnd('/')
+        return if (trimmed.isEmpty() || trimmed == root) {
+            rootDisplayName
+        } else {
+            trimmed.substringAfterLast('/')
+        }
+    }
+
+    fun getBreadcrumb(path: String): String = path
 }

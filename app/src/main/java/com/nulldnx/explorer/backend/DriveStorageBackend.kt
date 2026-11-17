@@ -28,6 +28,39 @@ class DriveStorageBackend(
 
     private val folderMime = "application/vnd.google-apps.folder"
 
+    private val parentMap = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val nameMap = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    init {
+        nameMap["root"] = "Mi Unidad"
+    }
+
+    override fun getParentPath(currentPath: String): String? {
+        val trimmed = if (currentPath.isBlank() || currentPath == "/") "root" else currentPath
+        if (trimmed == "root") return null
+        return parentMap[trimmed] ?: "root"
+    }
+
+    override fun getDisplayName(path: String): String {
+        val trimmed = if (path.isBlank() || path == "/") "root" else path
+        if (trimmed == "root") return rootDisplayName
+        return nameMap[trimmed] ?: rootDisplayName
+    }
+
+    override fun getBreadcrumb(path: String): String {
+        val trimmed = if (path.isBlank() || path == "/") "root" else path
+        if (trimmed == "root") return "Google Drive"
+        val parts = mutableListOf<String>()
+        var curr: String? = trimmed
+        val visited = mutableSetOf<String>()
+        while (curr != null && curr != "root" && curr !in visited) {
+            visited.add(curr)
+            parts.add(0, nameMap[curr] ?: curr)
+            curr = parentMap[curr]
+        }
+        return "Google Drive > " + parts.joinToString(" > ")
+    }
+
     @Volatile
     private var currentToken: String = config.accessToken
 
@@ -95,6 +128,11 @@ class DriveStorageBackend(
                 val modTimeStr = obj.optString("modifiedTime")
                 val modTime = try { dateFormat.parse(modTimeStr)?.time ?: 0L } catch (e: Exception) { 0L }
 
+                if (isDir) {
+                    parentMap[id] = folderId
+                    nameMap[id] = name
+                }
+
                 items.add(
                     StorageItem(
                         name = name,
@@ -133,7 +171,21 @@ class DriveStorageBackend(
                 conn.outputStream.bufferedWriter().use { it.write(body.toString()) }
             }
 
-            conn.responseCode in 200..299
+            if (conn.responseCode in 200..299) {
+                try {
+                    val respJson = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    val newId = respJson.optString("id")
+                    if (newId.isNotBlank()) {
+                        parentMap[newId] = parentId
+                        nameMap[newId] = folderName
+                    }
+                } catch (e: Exception) {
+                    // Ignore parse error
+                }
+                true
+            } else {
+                false
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             false
@@ -148,7 +200,12 @@ class DriveStorageBackend(
                 refreshToken()
                 conn = openConnection(url, "DELETE")
             }
-            conn.responseCode in 200..299
+            val ok = conn.responseCode in 200..299
+            if (ok) {
+                parentMap.remove(item.path)
+                nameMap.remove(item.path)
+            }
+            ok
         } catch (e: Exception) {
             e.printStackTrace()
             false
@@ -171,7 +228,11 @@ class DriveStorageBackend(
                 conn.outputStream.bufferedWriter().use { it.write(body.toString()) }
             }
 
-            conn.responseCode in 200..299
+            val ok = conn.responseCode in 200..299
+            if (ok) {
+                nameMap[item.path] = newName
+            }
+            ok
         } catch (e: Exception) {
             e.printStackTrace()
             false
