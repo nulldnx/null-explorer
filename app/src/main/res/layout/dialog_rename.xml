@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="24dp"
-    android:background="?attr/explorerCardBg">
+    android:background="@drawable/bg_dialog_card">
 
     <TextView
         android:layout_width="wrap_content"
@@ -12,7 +12,7 @@
         android:text="@string/action_rename"
         android:textSize="18sp"
         android:textStyle="bold"
-        android:textColor="?attr/explorerTextPrimary" />
+        android:textColor="@color/light_text_primary" />
 
     <EditText
         android:id="@+id/etNewName"
@@ -20,8 +20,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:hint="Nuevo nombre"
-        android:textColor="?attr/explorerTextPrimary"
-        android:textColorHint="?attr/explorerTextSecondary"
+        android:textColor="@color/light_text_primary"
+        android:textColorHint="@color/light_text_secondary"
         android:singleLine="true"
         android:inputType="text" />
 
@@ -38,7 +38,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/action_cancel"
-            android:textColor="?attr/explorerTextSecondary" />
+            android:textColor="@color/light_text_secondary" />
 
         <Button
             android:id="@+id/btnConfirm"

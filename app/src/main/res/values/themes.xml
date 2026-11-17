@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Explorer" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <style name="Theme.Explorer" parent="Theme.MaterialComponents.Light.NoActionBar">
         <item name="colorPrimary">@color/accent_blue</item>
         <item name="colorSecondary">@color/accent_blue</item>
 
-        <!-- Default Light Palette -->
+        <!-- Pure Clean Light Palette -->
         <item name="android:windowBackground">@color/light_bg</item>
         <item name="explorerBgColor">@color/light_bg</item>
         <item name="explorerCardBg">@color/light_card</item>
@@ -12,11 +12,11 @@
         <item name="explorerCardSelected">@color/light_card_selected</item>
         <item name="explorerTextPrimary">@color/light_text_primary</item>
         <item name="explorerTextSecondary">@color/light_text_secondary</item>
-        <item name="explorerTopBarBg">@color/light_card</item>
+        <item name="explorerTopBarBg">@color/light_topbar_bg</item>
         <item name="explorerDrawerBg">@color/light_drawer_bg</item>
         <item name="explorerAccent">@color/accent_blue</item>
 
-        <item name="android:statusBarColor">@color/light_bg</item>
+        <item name="android:statusBarColor">@color/light_topbar_bg</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

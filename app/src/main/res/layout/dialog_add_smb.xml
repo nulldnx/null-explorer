@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:background="?attr/explorerCardBg">
+    android:background="@drawable/bg_dialog_card">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -16,7 +16,7 @@
             android:text="Conectar a Samba (SMB)"
             android:textSize="18sp"
             android:textStyle="bold"
-            android:textColor="?attr/explorerTextPrimary" />
+            android:textColor="@color/light_text_primary" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -31,8 +31,8 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:hint="Host o IP del servidor *"
-                android:textColor="?attr/explorerTextPrimary"
-                android:textColorHint="?attr/explorerTextSecondary"
+                android:textColor="@color/light_text_primary"
+                android:textColorHint="@color/light_text_secondary"
                 android:singleLine="true" />
 
             <Button
@@ -51,8 +51,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:hint="Recurso compartido (ej. Public, Compartido) *"
-            android:textColor="?attr/explorerTextPrimary"
-            android:textColorHint="?attr/explorerTextSecondary"
+            android:textColor="@color/light_text_primary"
+            android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />
 
         <EditText
@@ -61,8 +61,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:hint="Nombre para mostrar (opcional)"
-            android:textColor="?attr/explorerTextPrimary"
-            android:textColorHint="?attr/explorerTextSecondary"
+            android:textColor="@color/light_text_primary"
+            android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />
 
         <EditText
@@ -71,8 +71,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:hint="Dominio / Grupo de trabajo (opcional)"
-            android:textColor="?attr/explorerTextPrimary"
-            android:textColorHint="?attr/explorerTextSecondary"
+            android:textColor="@color/light_text_primary"
+            android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />
 
         <EditText
@@ -81,8 +81,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:hint="Usuario"
-            android:textColor="?attr/explorerTextPrimary"
-            android:textColorHint="?attr/explorerTextSecondary"
+            android:textColor="@color/light_text_primary"
+            android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />
 
         <EditText
@@ -92,8 +92,8 @@
             android:layout_marginTop="8dp"
             android:hint="Contraseña"
             android:inputType="textPassword"
-            android:textColor="?attr/explorerTextPrimary"
-            android:textColorHint="?attr/explorerTextSecondary"
+            android:textColor="@color/light_text_primary"
+            android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />
 
         <CheckBox
@@ -102,7 +102,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
             android:text="Acceso como invitado (Guest)"
-            android:textColor="?attr/explorerTextPrimary" />
+            android:textColor="@color/light_text_primary" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -117,7 +117,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/action_cancel"
-                android:textColor="?attr/explorerTextSecondary" />
+                android:textColor="@color/light_text_secondary" />
 
             <Button
                 android:id="@+id/btnConnect"

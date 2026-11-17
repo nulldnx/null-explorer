@@ -18,6 +18,7 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.webkit.MimeTypeMap
 import android.widget.Button
 import android.widget.CheckBox
@@ -32,7 +33,6 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
-import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -53,7 +53,6 @@ import com.nulldnx.explorer.databinding.ItemDrawerConnectionBinding
 import com.nulldnx.explorer.model.DriveConnectionConfig
 import com.nulldnx.explorer.model.FtpConnectionConfig
 import com.nulldnx.explorer.model.SmbConnectionConfig
-import com.nulldnx.explorer.model.SortOption
 import com.nulldnx.explorer.model.StorageBackendType
 import com.nulldnx.explorer.model.StorageItem
 import com.nulldnx.explorer.transfer.ClipboardState
@@ -76,14 +75,11 @@ class MainActivity : AppCompatActivity() {
     private var currentFiles: List<StorageItem> = emptyList()
 
     private var showHiddenFiles: Boolean = false
-    private var currentSort: SortOption = SortOption.NAME_ASC
 
     private val prefs by lazy { getSharedPreferences("explorer_prefs", Context.MODE_PRIVATE) }
 
     companion object {
         private const val PREF_SHOW_HIDDEN = "pref_show_hidden"
-        private const val PREF_SORT_OPTION = "pref_sort_option"
-        private const val PREF_DARK_THEME = "pref_dark_theme"
         private const val PERMISSION_REQUEST_CODE = 1001
     }
 
@@ -97,8 +93,6 @@ class MainActivity : AppCompatActivity() {
         currentPath = currentBackend.rootPath
 
         showHiddenFiles = prefs.getBoolean(PREF_SHOW_HIDDEN, false)
-        val sortOrdinal = prefs.getInt(PREF_SORT_OPTION, SortOption.NAME_ASC.ordinal)
-        currentSort = SortOption.values().getOrElse(sortOrdinal) { SortOption.NAME_ASC }
 
         setupViews()
         setupDrawer()
@@ -127,6 +121,12 @@ class MainActivity : AppCompatActivity() {
             navigateUp()
         }
         binding.layoutHeader.setOnLongClickListener {
+            toggleHiddenFiles()
+            true
+        }
+
+        // Long click on empty grid area to toggle hidden files
+        binding.rvFiles.setOnLongClickListener {
             toggleHiddenFiles()
             true
         }
@@ -214,11 +214,89 @@ class MainActivity : AppCompatActivity() {
                 }
                 if (canNavigateUp()) {
                     navigateUp()
-                } else {
-                    finish()
+                    return
                 }
+                finish()
             }
         })
+    }
+
+    private fun checkAndRequestStoragePermissions() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            if (!Environment.isExternalStorageManager()) {
+                try {
+                    val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                        data = Uri.parse("package:$packageName")
+                    }
+                    startActivity(intent)
+                } catch (e: Exception) {
+                    val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
+                    startActivity(intent)
+                }
+            } else {
+                loadDirectory(currentPath)
+            }
+        } else {
+            val permissions = arrayOf(
+                Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            )
+            val needed = permissions.filter {
+                ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+            }
+            if (needed.isNotEmpty()) {
+                ActivityCompat.requestPermissions(this, needed.toTypedArray(), PERMISSION_REQUEST_CODE)
+            } else {
+                loadDirectory(currentPath)
+            }
+        }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == PERMISSION_REQUEST_CODE) {
+            if (grantResults.isNotEmpty() && grantResults.all { it == PackageManager.PERMISSION_GRANTED }) {
+                loadDirectory(currentPath)
+            } else {
+                Toast.makeText(this, R.string.permission_required, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && Environment.isExternalStorageManager()) {
+            if (currentFiles.isEmpty()) {
+                loadDirectory(currentPath)
+            }
+        }
+        updatePasteBar()
+    }
+
+    private fun toggleHiddenFiles() {
+        showHiddenFiles = !showHiddenFiles
+        prefs.edit().putBoolean(PREF_SHOW_HIDDEN, showHiddenFiles).apply()
+
+        // Haptic feedback
+        try {
+            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                vibrator?.vibrate(VibrationEffect.createOneShot(45, VibrationEffect.DEFAULT_AMPLITUDE))
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator?.vibrate(45)
+            }
+        } catch (e: Exception) {
+            // Ignore
+        }
+
+        val msg = if (showHiddenFiles) getString(R.string.hidden_files_shown) else getString(R.string.hidden_files_hidden)
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        loadDirectory(currentPath)
     }
 
     private fun canNavigateUp(): Boolean {
@@ -239,89 +317,6 @@ class MainActivity : AppCompatActivity() {
         loadDirectory(target)
     }
 
-    private fun toggleHiddenFiles() {
-        showHiddenFiles = !showHiddenFiles
-        prefs.edit().putBoolean(PREF_SHOW_HIDDEN, showHiddenFiles).apply()
-
-        // Haptic feedback
-        try {
-            val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                vibrator?.vibrate(VibrationEffect.createOneShot(40, VibrationEffect.DEFAULT_AMPLITUDE))
-            } else {
-                vibrator?.vibrate(40)
-            }
-        } catch (e: Exception) {
-            // Ignore
-        }
-
-        val msg = if (showHiddenFiles) getString(R.string.hidden_files_shown) else getString(R.string.hidden_files_hidden)
-        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-        loadDirectory(currentPath)
-    }
-
-    private fun checkAndRequestStoragePermissions() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            if (!Environment.isExternalStorageManager()) {
-                AlertDialog.Builder(this)
-                    .setTitle(R.string.app_name)
-                    .setMessage(R.string.permission_required)
-                    .setPositiveButton(R.string.grant_permission) { _, _ ->
-                        try {
-                            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                                data = Uri.parse("package:$packageName")
-                            }
-                            startActivity(intent)
-                        } catch (e: Exception) {
-                            val intent = Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)
-                            startActivity(intent)
-                        }
-                    }
-                    .setNegativeButton(R.string.action_cancel, null)
-                    .show()
-            } else {
-                loadDirectory(currentPath)
-            }
-        } else {
-            val readGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-            val writeGranted = ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-            if (!readGranted || !writeGranted) {
-                ActivityCompat.requestPermissions(
-                    this,
-                    arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE),
-                    PERMISSION_REQUEST_CODE
-                )
-            } else {
-                loadDirectory(currentPath)
-            }
-        }
-    }
-
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == PERMISSION_REQUEST_CODE) {
-            if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                loadDirectory(currentPath)
-            } else {
-                Toast.makeText(this, R.string.permission_required, Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    override fun onResume() {
-        super.onResume()
-        val hasPermission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            Environment.isExternalStorageManager()
-        } else {
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-        }
-        if (hasPermission && currentFiles.isEmpty() && ::currentBackend.isInitialized) {
-            loadDirectory(currentPath)
-        }
-        updateDrawerStorageInfo()
-        updatePasteBar()
-    }
-
     private fun loadDirectory(path: String) {
         currentPath = path
         updateHeaderTitles()
@@ -330,15 +325,27 @@ class MainActivity : AppCompatActivity() {
         binding.tvEmpty.visibility = View.GONE
 
         lifecycleScope.launch {
-            val items = currentBackend.listFiles(path, showHiddenFiles)
-            currentFiles = items
-            binding.progressBar.visibility = View.GONE
-            renderFiles(items)
+            try {
+                val items = currentBackend.listFiles(path, showHiddenFiles)
+                currentFiles = items
+                binding.progressBar.visibility = View.GONE
+                renderFiles(items)
+            } catch (e: Exception) {
+                binding.progressBar.visibility = View.GONE
+                Toast.makeText(this@MainActivity, "Error al listar: ${e.message}", Toast.LENGTH_SHORT).show()
+                binding.tvEmpty.visibility = View.VISIBLE
+            }
         }
     }
 
+    private fun sortItems(items: List<StorageItem>): List<StorageItem> {
+        val folders = items.filter { it.isDirectory }.sortedBy { it.name.lowercase() }
+        val files = items.filter { !it.isDirectory }.sortedBy { it.name.lowercase() }
+        return folders + files
+    }
+
     private fun renderFiles(items: List<StorageItem>) {
-        val sorted = currentSort.sort(items)
+        val sorted = sortItems(items)
         adapter.submitList(sorted) {
             binding.tvEmpty.visibility = if (sorted.isEmpty()) View.VISIBLE else View.GONE
         }
@@ -379,6 +386,12 @@ class MainActivity : AppCompatActivity() {
         if (item.backendType == StorageBackendType.LOCAL) {
             val file = File(item.path)
             if (!file.exists()) return
+
+            if (file.extension.equals("apk", ignoreCase = true)) {
+                installApk(file)
+                return
+            }
+
             try {
                 val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
                 val mime = getMimeType(file.extension)
@@ -396,6 +409,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun installApk(file: File) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            if (!packageManager.canRequestPackageInstalls()) {
+                Toast.makeText(this, getString(R.string.install_apk_permission_prompt), Toast.LENGTH_LONG).show()
+                val intent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
+                    data = Uri.parse("package:$packageName")
+                }
+                startActivity(intent)
+                return
+            }
+        }
+
+        try {
+            val apkUri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "Error al iniciar instalador: ${e.message}", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun downloadAndOpenFile(item: StorageItem) {
         val progressDialog = showProgressDialog("Descargando...", item.name)
         lifecycleScope.launch {
@@ -408,13 +446,17 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
                 progressDialog.dismiss()
-                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", cacheFile)
-                val mime = getMimeType(cacheFile.extension)
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, mime)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (cacheFile.extension.equals("apk", ignoreCase = true)) {
+                    installApk(cacheFile)
+                } else {
+                    val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", cacheFile)
+                    val mime = getMimeType(cacheFile.extension)
+                    val intent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    startActivity(Intent.createChooser(intent, "Abrir con"))
                 }
-                startActivity(Intent.createChooser(intent, "Abrir con"))
             } else {
                 progressDialog.dismiss()
                 Toast.makeText(this@MainActivity, "Error al descargar archivo", Toast.LENGTH_SHORT).show()
@@ -432,8 +474,8 @@ class MainActivity : AppCompatActivity() {
             binding.actionModeBar.visibility = View.VISIBLE
             binding.tvSelectedCount.text = "$selectedCount seleccionado(s)"
         } else {
-            binding.topBar.visibility = View.VISIBLE
             binding.actionModeBar.visibility = View.GONE
+            binding.topBar.visibility = View.VISIBLE
         }
     }
 
@@ -474,16 +516,14 @@ class MainActivity : AppCompatActivity() {
     private fun showOverflowMenu(anchor: View) {
         val popup = PopupMenu(this, anchor)
         popup.menu.add(0, 1, 0, R.string.menu_new_folder)
-        popup.menu.add(0, 2, 0, R.string.menu_sort)
-        popup.menu.add(0, 3, 0, R.string.menu_select_all)
-        popup.menu.add(0, 4, 0, R.string.menu_theme)
+        popup.menu.add(0, 2, 0, R.string.menu_select_all)
+        popup.menu.add(0, 3, 0, if (showHiddenFiles) getString(R.string.menu_hide_hidden) else getString(R.string.menu_show_hidden))
 
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> showNewFolderDialog()
-                2 -> showSortDialog()
-                3 -> adapter.selectAll()
-                4 -> showThemeDialog()
+                2 -> adapter.selectAll()
+                3 -> toggleHiddenFiles()
             }
             true
         }
@@ -511,42 +551,45 @@ class MainActivity : AppCompatActivity() {
                     TransferManager.clipboard = ClipboardState(selected, currentBackend, isCut = true)
                     adapter.clearSelection()
                     updatePasteBar()
-                    Toast.makeText(this, "${selected.size} para mover", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "${selected.size} cortado(s)", Toast.LENGTH_SHORT).show()
                 }
                 2 -> showCompressDialog(selected)
                 3 -> showRenameDialog(selected.first())
                 4 -> extractArchive(selected.first())
-                5 -> shareItems(selected)
+                5 -> shareSelectedFiles(selected)
             }
             true
         }
         popup.show()
     }
 
-    private fun shareItems(items: List<StorageItem>) {
-        if (currentBackend.type != StorageBackendType.LOCAL) {
-            Toast.makeText(this, "Para compartir archivos de red o nube, cópialos a local primero.", Toast.LENGTH_LONG).show()
-            return
-        }
+    private fun shareSelectedFiles(items: List<StorageItem>) {
+        if (items.isEmpty()) return
         try {
-            if (items.size == 1) {
-                val file = File(items.first().path)
-                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val uris = ArrayList<Uri>()
+            items.forEach {
+                if (it.backendType == StorageBackendType.LOCAL) {
+                    val file = File(it.path)
+                    if (file.exists() && !file.isDirectory) {
+                        uris.add(FileProvider.getUriForFile(this, "$packageName.fileprovider", file))
+                    }
+                }
+            }
+            if (uris.isEmpty()) {
+                Toast.makeText(this, "Solo se pueden compartir archivos locales descargados", Toast.LENGTH_SHORT).show()
+                return
+            }
+            if (uris.size == 1) {
                 val intent = Intent(Intent.ACTION_SEND).apply {
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    type = getMimeType(file.extension)
+                    type = "*/*"
+                    putExtra(Intent.EXTRA_STREAM, uris.first())
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(intent, "Compartir"))
+                startActivity(Intent.createChooser(intent, "Compartir archivo"))
             } else {
-                val uris = ArrayList<Uri>()
-                items.forEach { item ->
-                    val file = File(item.path)
-                    uris.add(FileProvider.getUriForFile(this, "$packageName.fileprovider", file))
-                }
                 val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
                     type = "*/*"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
                 startActivity(Intent.createChooser(intent, "Compartir archivos"))
@@ -554,6 +597,19 @@ class MainActivity : AppCompatActivity() {
         } catch (e: Exception) {
             Toast.makeText(this, "Error al compartir: ${e.message}", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun showAndConfigureDialog(dialog: Dialog) {
+        dialog.show()
+        dialog.window?.let { window ->
+            val displayMetrics = resources.displayMetrics
+            val targetWidth = (displayMetrics.widthPixels * 0.90).toInt().coerceAtMost(dpToPx(400))
+            window.setLayout(targetWidth, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+    }
+
+    private fun dpToPx(dp: Int): Int {
+        return (dp * resources.displayMetrics.density).toInt()
     }
 
     private fun showNewFolderDialog() {
@@ -580,7 +636,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        dialog.show()
+        showAndConfigureDialog(dialog)
     }
 
     private fun showRenameDialog(item: StorageItem) {
@@ -611,7 +667,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        dialog.show()
+        showAndConfigureDialog(dialog)
     }
 
     private fun confirmDeleteSelected() {
@@ -630,60 +686,6 @@ class MainActivity : AppCompatActivity() {
             }
             .setNegativeButton(R.string.action_cancel, null)
             .show()
-    }
-
-    private fun showSortDialog() {
-        val dialog = Dialog(this)
-        dialog.setContentView(R.layout.dialog_sort)
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-
-        val rg = dialog.findViewById<RadioGroup>(R.id.rgSortOptions)
-        when (currentSort) {
-            SortOption.NAME_ASC -> rg.check(R.id.rbNameAsc)
-            SortOption.NAME_DESC -> rg.check(R.id.rbNameDesc)
-            SortOption.DATE_DESC -> rg.check(R.id.rbDateDesc)
-            SortOption.DATE_ASC -> rg.check(R.id.rbDateAsc)
-            SortOption.SIZE_DESC -> rg.check(R.id.rbSizeDesc)
-            SortOption.SIZE_ASC -> rg.check(R.id.rbSizeAsc)
-            SortOption.TYPE -> rg.check(R.id.rbType)
-        }
-
-        rg.setOnCheckedChangeListener { _, checkedId ->
-            currentSort = when (checkedId) {
-                R.id.rbNameAsc -> SortOption.NAME_ASC
-                R.id.rbNameDesc -> SortOption.NAME_DESC
-                R.id.rbDateDesc -> SortOption.DATE_DESC
-                R.id.rbDateAsc -> SortOption.DATE_ASC
-                R.id.rbSizeDesc -> SortOption.SIZE_DESC
-                R.id.rbSizeAsc -> SortOption.SIZE_ASC
-                R.id.rbType -> SortOption.TYPE
-                else -> SortOption.NAME_ASC
-            }
-            prefs.edit().putInt(PREF_SORT_OPTION, currentSort.ordinal).apply()
-            dialog.dismiss()
-            renderFiles(currentFiles)
-        }
-        dialog.show()
-    }
-
-    private fun showThemeDialog() {
-        val dialog = Dialog(this)
-        dialog.setContentView(R.layout.dialog_theme_picker)
-        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
-
-        val rg = dialog.findViewById<RadioGroup>(R.id.rgTheme)
-        val isDark = prefs.getBoolean(PREF_DARK_THEME, true)
-        if (isDark) rg.check(R.id.rbDark) else rg.check(R.id.rbLight)
-
-        rg.setOnCheckedChangeListener { _, checkedId ->
-            val setDark = (checkedId == R.id.rbDark)
-            prefs.edit().putBoolean(PREF_DARK_THEME, setDark).apply()
-            dialog.dismiss()
-            AppCompatDelegate.setDefaultNightMode(
-                if (setDark) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
-            )
-        }
-        dialog.show()
     }
 
     private fun showArchiveDialog(item: StorageItem) {
@@ -792,7 +794,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        dialog.show()
+        showAndConfigureDialog(dialog)
     }
 
     private fun showProgressDialog(title: String, initialStatus: String): Dialog {
@@ -802,8 +804,8 @@ class MainActivity : AppCompatActivity() {
             setCancelable(false)
             findViewById<TextView>(R.id.tvProgressTitle).text = title
             findViewById<TextView>(R.id.tvProgressStatus).text = initialStatus
-            show()
         }
+        showAndConfigureDialog(dialog)
         return dialog
     }
 
@@ -813,99 +815,99 @@ class MainActivity : AppCompatActivity() {
         }
 
         binding.btnAddConnection.setOnClickListener {
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
             showAddConnectionDialog()
         }
 
+        updateStorageSpaceInfo()
         loadSavedConnectionsInDrawer()
-        updateDrawerStorageInfo()
     }
 
-    private fun updateDrawerStorageInfo() {
+    private fun updateStorageSpaceInfo() {
         try {
             val stat = StatFs(Environment.getExternalStorageDirectory().path)
-            val freeBytes = stat.availableBlocksLong * stat.blockSizeLong
-            val totalBytes = stat.blockCountLong * stat.blockSizeLong
-            val freeGb = freeBytes / (1024.0 * 1024.0 * 1024.0)
-            val totalGb = totalBytes / (1024.0 * 1024.0 * 1024.0)
+            val bytesAvailable = stat.availableBlocksLong * stat.blockSizeLong
+            val bytesTotal = stat.blockCountLong * stat.blockSizeLong
+            val freeGb = bytesAvailable / (1024 * 1024 * 1024.0)
+            val totalGb = bytesTotal / (1024 * 1024 * 1024.0)
             binding.tvStorageInternalSpace.text = String.format("%.1f GB libres de %.1f GB", freeGb, totalGb)
         } catch (e: Exception) {
-            binding.tvStorageInternalSpace.text = ""
-        }
-
-        // Secondary SD Card detection
-        val externalDirs = ContextCompat.getExternalFilesDirs(this, null)
-        if (externalDirs.size > 1 && externalDirs[1] != null) {
-            val sdFile = externalDirs[1]
-            binding.btnStorageSd.visibility = View.VISIBLE
-            binding.btnStorageSd.setOnClickListener {
-                switchBackend(LocalStorageBackend(this, sdFile.absolutePath, getString(R.string.storage_sd)))
-            }
-            try {
-                val stat = StatFs(sdFile.path)
-                val freeGb = (stat.availableBlocksLong * stat.blockSizeLong) / (1024.0 * 1024.0 * 1024.0)
-                binding.tvStorageSdSpace.text = String.format("%.1f GB libres", freeGb)
-            } catch (e: Exception) {
-                binding.tvStorageSdSpace.text = ""
-            }
-        } else {
-            binding.btnStorageSd.visibility = View.GONE
+            binding.tvStorageInternalSpace.text = "Almacenamiento listo"
         }
     }
 
     private fun loadSavedConnectionsInDrawer() {
-        val container = binding.layoutSavedConnections
-        container.removeAllViews()
+        binding.layoutSavedConnections.removeAllViews()
 
         // SMB Connections
-        connectionRepo.getSmbConnections().forEach { config ->
-            val itemBinding = ItemDrawerConnectionBinding.inflate(layoutInflater, container, false)
-            itemBinding.ivIcon.setImageResource(R.drawable.ic_network)
-            itemBinding.tvTitle.text = config.name.ifBlank { config.host }
-            itemBinding.tvSubtitle.text = "${config.host}/${config.share}"
-            itemBinding.btnDelete.visibility = View.VISIBLE
-            itemBinding.btnDelete.setOnClickListener {
-                connectionRepo.deleteSmbConnection(config.id)
-                loadSavedConnectionsInDrawer()
-            }
-            itemBinding.root.setOnClickListener {
+        val smbList = connectionRepo.getSmbConnections()
+        smbList.forEach { config ->
+            val itemView = ItemDrawerConnectionBinding.inflate(LayoutInflater.from(this), binding.layoutSavedConnections, false)
+            itemView.ivIcon.setImageResource(R.drawable.ic_network)
+            itemView.tvTitle.text = config.name
+            itemView.tvSubtitle.text = "${config.host}/${config.share}"
+            itemView.btnDelete.visibility = View.VISIBLE
+
+            itemView.root.setOnClickListener {
                 switchBackend(SmbStorageBackend(config))
             }
-            container.addView(itemBinding.root)
+            itemView.btnDelete.setOnClickListener {
+                deleteSavedConnection("SMB", config.id, config.name)
+            }
+            binding.layoutSavedConnections.addView(itemView.root)
         }
 
         // FTP Connections
-        connectionRepo.getFtpConnections().forEach { config ->
-            val itemBinding = ItemDrawerConnectionBinding.inflate(layoutInflater, container, false)
-            itemBinding.ivIcon.setImageResource(R.drawable.ic_storage)
-            itemBinding.tvTitle.text = config.name.ifBlank { config.host }
-            itemBinding.tvSubtitle.text = "FTP: ${config.host}:${config.port}"
-            itemBinding.btnDelete.visibility = View.VISIBLE
-            itemBinding.btnDelete.setOnClickListener {
-                connectionRepo.deleteFtpConnection(config.id)
-                loadSavedConnectionsInDrawer()
-            }
-            itemBinding.root.setOnClickListener {
+        val ftpList = connectionRepo.getFtpConnections()
+        ftpList.forEach { config ->
+            val itemView = ItemDrawerConnectionBinding.inflate(LayoutInflater.from(this), binding.layoutSavedConnections, false)
+            itemView.ivIcon.setImageResource(R.drawable.ic_storage)
+            itemView.tvTitle.text = config.name
+            itemView.tvSubtitle.text = "${config.host}:${config.port}"
+            itemView.btnDelete.visibility = View.VISIBLE
+
+            itemView.root.setOnClickListener {
                 switchBackend(FtpStorageBackend(config))
             }
-            container.addView(itemBinding.root)
+            itemView.btnDelete.setOnClickListener {
+                deleteSavedConnection("FTP", config.id, config.name)
+            }
+            binding.layoutSavedConnections.addView(itemView.root)
         }
 
-        // Drive Connections
-        connectionRepo.getDriveConnections().forEach { config ->
-            val itemBinding = ItemDrawerConnectionBinding.inflate(layoutInflater, container, false)
-            itemBinding.ivIcon.setImageResource(R.drawable.ic_cloud)
-            itemBinding.tvTitle.text = "Google Drive"
-            itemBinding.tvSubtitle.text = config.accountEmail.ifBlank { "Mi Unidad" }
-            itemBinding.btnDelete.visibility = View.VISIBLE
-            itemBinding.btnDelete.setOnClickListener {
-                connectionRepo.deleteDriveConnection(config.id)
-                loadSavedConnectionsInDrawer()
-            }
-            itemBinding.root.setOnClickListener {
+        // Google Drive Connections
+        val driveList = connectionRepo.getDriveConnections()
+        driveList.forEach { config ->
+            val itemView = ItemDrawerConnectionBinding.inflate(LayoutInflater.from(this), binding.layoutSavedConnections, false)
+            itemView.ivIcon.setImageResource(R.drawable.ic_cloud)
+            itemView.tvTitle.text = config.accountEmail
+            itemView.tvSubtitle.text = "Google Drive"
+            itemView.btnDelete.visibility = View.VISIBLE
+
+            itemView.root.setOnClickListener {
                 switchBackend(DriveStorageBackend(config))
             }
-            container.addView(itemBinding.root)
+            itemView.btnDelete.setOnClickListener {
+                deleteSavedConnection("Drive", config.id, config.accountEmail)
+            }
+            binding.layoutSavedConnections.addView(itemView.root)
         }
+    }
+
+    private fun deleteSavedConnection(type: String, id: String, name: String) {
+        AlertDialog.Builder(this)
+            .setTitle("Eliminar conexión")
+            .setMessage("¿Deseas eliminar la conexión '$name'?")
+            .setPositiveButton("Eliminar") { _, _ ->
+                when (type) {
+                    "SMB" -> connectionRepo.deleteSmbConnection(id)
+                    "FTP" -> connectionRepo.deleteFtpConnection(id)
+                    "Drive" -> connectionRepo.deleteDriveConnection(id)
+                }
+                loadSavedConnectionsInDrawer()
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
     }
 
     private fun switchBackend(newBackend: StorageBackend) {
@@ -935,7 +937,7 @@ class MainActivity : AppCompatActivity() {
             dialog.dismiss()
             showAddDriveDialog()
         }
-        dialog.show()
+        showAndConfigureDialog(dialog)
     }
 
     private fun showAddFtpDialog() {
@@ -965,14 +967,14 @@ class MainActivity : AppCompatActivity() {
                 port = port,
                 user = etUser.text.toString().trim(),
                 password = etPass.text.toString().trim(),
-                isPassive = cbPassive.isChecked
+                isPassive = cbPassive?.isChecked ?: true
             )
             connectionRepo.saveFtpConnection(config)
             dialog.dismiss()
             loadSavedConnectionsInDrawer()
             switchBackend(FtpStorageBackend(config))
         }
-        dialog.show()
+        showAndConfigureDialog(dialog)
     }
 
     private fun showAddSmbDialog() {
@@ -1041,7 +1043,7 @@ class MainActivity : AppCompatActivity() {
             loadSavedConnectionsInDrawer()
             switchBackend(SmbStorageBackend(config))
         }
-        dialog.show()
+        showAndConfigureDialog(dialog)
     }
 
     private fun showAddDriveDialog() {

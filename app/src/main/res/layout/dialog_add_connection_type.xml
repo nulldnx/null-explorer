@@ -5,7 +5,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="24dp"
-    android:background="?attr/explorerCardBg">
+    android:background="@drawable/bg_dialog_card">
 
     <TextView
         android:layout_width="wrap_content"
@@ -13,7 +13,7 @@
         android:text="@string/action_add_connection"
         android:textSize="18sp"
         android:textStyle="bold"
-        android:textColor="?attr/explorerTextPrimary"
+        android:textColor="@color/light_text_primary"
         android:layout_marginBottom="16dp" />
 
     <!-- Samba Option -->
@@ -31,6 +31,7 @@
         <ImageView
             android:layout_width="28dp"
             android:layout_height="28dp"
+            app:tint="@color/icon_network"
             app:srcCompat="@drawable/ic_network" />
 
         <LinearLayout
@@ -44,7 +45,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Samba (SMB / Windows Share)"
-                android:textColor="?attr/explorerTextPrimary"
+                android:textColor="@color/light_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -52,8 +53,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Conectar a PC Windows, NAS o Linux Samba"
-                android:textColor="?attr/explorerTextSecondary"
-                android:textSize="12sp" />
+                android:textColor="@color/light_text_secondary"
+                android:textSize="12sp"
+                android:layout_marginTop="2dp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -73,6 +75,7 @@
         <ImageView
             android:layout_width="28dp"
             android:layout_height="28dp"
+            app:tint="@color/icon_document"
             app:srcCompat="@drawable/ic_storage" />
 
         <LinearLayout
@@ -86,7 +89,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Servidor FTP"
-                android:textColor="?attr/explorerTextPrimary"
+                android:textColor="@color/light_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -94,8 +97,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Conectar a servidor FTP local o remoto"
-                android:textColor="?attr/explorerTextSecondary"
-                android:textSize="12sp" />
+                android:textColor="@color/light_text_secondary"
+                android:textSize="12sp"
+                android:layout_marginTop="2dp" />
         </LinearLayout>
     </LinearLayout>
 
@@ -115,6 +119,7 @@
         <ImageView
             android:layout_width="28dp"
             android:layout_height="28dp"
+            app:tint="@color/accent_blue"
             app:srcCompat="@drawable/ic_cloud" />
 
         <LinearLayout
@@ -128,7 +133,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Google Drive"
-                android:textColor="?attr/explorerTextPrimary"
+                android:textColor="@color/light_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -136,8 +141,9 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Acceder a archivos en tu nube de Google Drive"
-                android:textColor="?attr/explorerTextSecondary"
-                android:textSize="12sp" />
+                android:textColor="@color/light_text_secondary"
+                android:textSize="12sp"
+                android:layout_marginTop="2dp" />
         </LinearLayout>
     </LinearLayout>
 

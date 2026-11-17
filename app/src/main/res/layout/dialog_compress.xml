@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:padding="24dp"
-    android:background="?attr/explorerCardBg">
+    android:background="@drawable/bg_dialog_card">
 
     <TextView
         android:layout_width="wrap_content"
@@ -12,7 +12,7 @@
         android:text="Comprimir archivo(s)"
         android:textSize="18sp"
         android:textStyle="bold"
-        android:textColor="?attr/explorerTextPrimary" />
+        android:textColor="@color/light_text_primary" />
 
     <EditText
         android:id="@+id/etArchiveName"
@@ -20,8 +20,8 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:hint="Nombre del archivo comprimido"
-        android:textColor="?attr/explorerTextPrimary"
-        android:textColorHint="?attr/explorerTextSecondary"
+        android:textColor="@color/light_text_primary"
+        android:textColorHint="@color/light_text_secondary"
         android:singleLine="true" />
 
     <TextView
@@ -30,7 +30,7 @@
         android:layout_marginTop="16dp"
         android:text="Formato de compresión"
         android:textSize="13sp"
-        android:textColor="?attr/explorerTextSecondary" />
+        android:textColor="@color/light_text_secondary" />
 
     <RadioGroup
         android:id="@+id/rgArchiveFormat"
@@ -44,21 +44,21 @@
             android:layout_height="wrap_content"
             android:text="ZIP (.zip)"
             android:checked="true"
-            android:textColor="?attr/explorerTextPrimary" />
+            android:textColor="@color/light_text_primary" />
 
         <RadioButton
             android:id="@+id/rbTarGz"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="TAR con GZIP (.tar.gz)"
-            android:textColor="?attr/explorerTextPrimary" />
+            android:textColor="@color/light_text_primary" />
 
         <RadioButton
             android:id="@+id/rbTar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="TAR estándar (.tar)"
-            android:textColor="?attr/explorerTextPrimary" />
+            android:textColor="@color/light_text_primary" />
     </RadioGroup>
 
     <LinearLayout
@@ -74,7 +74,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/action_cancel"
-            android:textColor="?attr/explorerTextSecondary" />
+            android:textColor="@color/light_text_secondary" />
 
         <Button
             android:id="@+id/btnCompress"
