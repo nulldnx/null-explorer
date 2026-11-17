@@ -83,5 +83,9 @@ dependencies {
     // SMB client (SMBv2 / SMBv3)
     implementation("com.hierynomus:smbj:0.13.0")
 
+    // Google Play Services Auth Base (for native AccountManager & GoogleAuthUtil)
+    implementation("com.google.android.gms:play-services-auth-base:18.0.10")
+
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20231013")
 }

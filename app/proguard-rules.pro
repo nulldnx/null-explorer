@@ -21,3 +21,7 @@
 
 # AndroidX / Coroutines
 -dontwarn kotlinx.coroutines.**
+
+# Google Play Services Auth
+-keep class com.google.android.gms.auth.** { *; }
+-dontwarn com.google.android.gms.auth.**

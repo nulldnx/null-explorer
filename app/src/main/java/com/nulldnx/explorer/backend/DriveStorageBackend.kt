@@ -1,5 +1,8 @@
 package com.nulldnx.explorer.backend
 
+import android.accounts.Account
+import android.content.Context
+import com.google.android.gms.auth.GoogleAuthUtil
 import com.nulldnx.explorer.model.DriveConnectionConfig
 import com.nulldnx.explorer.model.StorageBackendType
 import com.nulldnx.explorer.model.StorageItem
@@ -15,7 +18,8 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 
 class DriveStorageBackend(
-    val config: DriveConnectionConfig
+    val config: DriveConnectionConfig,
+    private val context: Context? = null
 ) : StorageBackend {
 
     override val type: StorageBackendType = StorageBackendType.DRIVE
@@ -24,17 +28,48 @@ class DriveStorageBackend(
 
     private val folderMime = "application/vnd.google-apps.folder"
 
+    @Volatile
+    private var currentToken: String = config.accessToken
+
+    private fun refreshToken(): String {
+        val ctx = context ?: return currentToken
+        if (config.accountEmail.isBlank()) return currentToken
+        return try {
+            GoogleAuthUtil.clearToken(ctx, currentToken)
+            val scope = "oauth2:https://www.googleapis.com/auth/drive"
+            val newToken = GoogleAuthUtil.getToken(ctx, Account(config.accountEmail, "com.google"), scope)
+            currentToken = newToken
+            newToken
+        } catch (e: Exception) {
+            currentToken
+        }
+    }
+
+    private fun openConnection(url: URL, method: String, contentType: String? = null, doOutput: Boolean = false): HttpURLConnection {
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = method
+            setRequestProperty("Authorization", "Bearer $currentToken")
+            if (contentType != null) {
+                setRequestProperty("Content-Type", contentType)
+            }
+            this.doOutput = doOutput
+            connectTimeout = 10000
+            readTimeout = 15000
+        }
+        return conn
+    }
+
     override suspend fun listFiles(path: String, showHidden: Boolean): List<StorageItem> = withContext(Dispatchers.IO) {
         val folderId = if (path.isBlank() || path == "/") "root" else path
         try {
             val query = "'$folderId' in parents and trashed = false"
             val encodedQuery = URLEncoder.encode(query, "UTF-8")
             val url = URL("https://www.googleapis.com/drive/v3/files?q=$encodedQuery&fields=files(id,name,mimeType,size,modifiedTime)&pageSize=1000")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("Authorization", "Bearer ${config.accessToken}")
-                connectTimeout = 10000
-                readTimeout = 15000
+
+            var conn = openConnection(url, "GET")
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "GET")
             }
 
             if (conn.responseCode != 200) {
@@ -83,22 +118,21 @@ class DriveStorageBackend(
         val parentId = if (parentPath.isBlank() || parentPath == "/") "root" else parentPath
         try {
             val url = URL("https://www.googleapis.com/drive/v3/files")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("Authorization", "Bearer ${config.accessToken}")
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                doOutput = true
-                connectTimeout = 10000
-                readTimeout = 10000
-            }
-
             val body = JSONObject().apply {
                 put("name", folderName)
                 put("mimeType", folderMime)
                 put("parents", org.json.JSONArray().put(parentId))
             }
 
+            var conn = openConnection(url, "POST", "application/json; charset=UTF-8", doOutput = true)
             conn.outputStream.bufferedWriter().use { it.write(body.toString()) }
+
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "POST", "application/json; charset=UTF-8", doOutput = true)
+                conn.outputStream.bufferedWriter().use { it.write(body.toString()) }
+            }
+
             conn.responseCode in 200..299
         } catch (e: Exception) {
             e.printStackTrace()
@@ -109,11 +143,10 @@ class DriveStorageBackend(
     override suspend fun delete(item: StorageItem): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL("https://www.googleapis.com/drive/v3/files/${item.path}")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "DELETE"
-                setRequestProperty("Authorization", "Bearer ${config.accessToken}")
-                connectTimeout = 10000
-                readTimeout = 10000
+            var conn = openConnection(url, "DELETE")
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "DELETE")
             }
             conn.responseCode in 200..299
         } catch (e: Exception) {
@@ -125,20 +158,19 @@ class DriveStorageBackend(
     override suspend fun rename(item: StorageItem, newName: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL("https://www.googleapis.com/drive/v3/files/${item.path}")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "PATCH"
-                setRequestProperty("Authorization", "Bearer ${config.accessToken}")
-                setRequestProperty("Content-Type", "application/json; charset=UTF-8")
-                doOutput = true
-                connectTimeout = 10000
-                readTimeout = 10000
-            }
-
             val body = JSONObject().apply {
                 put("name", newName)
             }
 
+            var conn = openConnection(url, "PATCH", "application/json; charset=UTF-8", doOutput = true)
             conn.outputStream.bufferedWriter().use { it.write(body.toString()) }
+
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "PATCH", "application/json; charset=UTF-8", doOutput = true)
+                conn.outputStream.bufferedWriter().use { it.write(body.toString()) }
+            }
+
             conn.responseCode in 200..299
         } catch (e: Exception) {
             e.printStackTrace()
@@ -149,11 +181,10 @@ class DriveStorageBackend(
     override suspend fun openInputStream(path: String): InputStream? = withContext(Dispatchers.IO) {
         try {
             val url = URL("https://www.googleapis.com/drive/v3/files/$path?alt=media")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("Authorization", "Bearer ${config.accessToken}")
-                connectTimeout = 10000
-                readTimeout = 30000
+            var conn = openConnection(url, "GET")
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "GET")
             }
             if (conn.responseCode == 200) conn.inputStream else null
         } catch (e: Exception) {
@@ -163,15 +194,12 @@ class DriveStorageBackend(
     }
 
     override suspend fun openOutputStream(path: String): OutputStream? = withContext(Dispatchers.IO) {
-        // Upload to Drive file endpoint
         try {
             val url = URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=media")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                setRequestProperty("Authorization", "Bearer ${config.accessToken}")
-                setRequestProperty("Content-Type", "application/octet-stream")
-                doOutput = true
-                connectTimeout = 10000
+            var conn = openConnection(url, "POST", "application/octet-stream", doOutput = true)
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "POST", "application/octet-stream", doOutput = true)
             }
             conn.outputStream
         } catch (e: Exception) {
@@ -183,10 +211,10 @@ class DriveStorageBackend(
     override suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL("https://www.googleapis.com/drive/v3/files/$path?fields=id")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                setRequestProperty("Authorization", "Bearer ${config.accessToken}")
-                connectTimeout = 5000
+            var conn = openConnection(url, "GET")
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "GET")
             }
             conn.responseCode == 200
         } catch (e: Exception) {

@@ -1,6 +1,9 @@
 package com.nulldnx.explorer.ui
 
 import android.Manifest
+import android.accounts.Account
+import android.accounts.AccountManager
+import android.app.Activity
 import android.app.Dialog
 import android.content.Context
 import android.content.Intent
@@ -31,6 +34,7 @@ import android.widget.RadioGroup
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -39,6 +43,8 @@ import androidx.core.content.FileProvider
 import androidx.core.view.GravityCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.GridLayoutManager
+import com.google.android.gms.auth.GoogleAuthUtil
+import com.google.android.gms.auth.UserRecoverableAuthException
 import com.nulldnx.explorer.R
 import com.nulldnx.explorer.archive.ArchiveManager
 import com.nulldnx.explorer.backend.DriveStorageBackend
@@ -77,6 +83,32 @@ class MainActivity : AppCompatActivity() {
     private var showHiddenFiles: Boolean = false
 
     private val prefs by lazy { getSharedPreferences("explorer_prefs", Context.MODE_PRIVATE) }
+
+    private var pendingDriveAccount: String? = null
+
+    private val driveAccountPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK && result.data != null) {
+            val accountName = result.data?.getStringExtra(AccountManager.KEY_ACCOUNT_NAME)
+            if (!accountName.isNullOrBlank()) {
+                requestDriveToken(accountName)
+            }
+        }
+    }
+
+    private val driveConsentLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val accountName = pendingDriveAccount
+            if (!accountName.isNullOrBlank()) {
+                requestDriveToken(accountName)
+            }
+        } else {
+            Toast.makeText(this, "Autorización de Google Drive cancelada", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     companion object {
         private const val PREF_SHOW_HIDDEN = "pref_show_hidden"
@@ -885,7 +917,7 @@ class MainActivity : AppCompatActivity() {
             itemView.btnDelete.visibility = View.VISIBLE
 
             itemView.root.setOnClickListener {
-                switchBackend(DriveStorageBackend(config))
+                switchBackend(DriveStorageBackend(config, this@MainActivity))
             }
             itemView.btnDelete.setOnClickListener {
                 deleteSavedConnection("Drive", config.id, config.accountEmail)
@@ -935,7 +967,7 @@ class MainActivity : AppCompatActivity() {
         }
         dialog.findViewById<View>(R.id.btnOptionDrive).setOnClickListener {
             dialog.dismiss()
-            showAddDriveDialog()
+            startDriveAccountPicker()
         }
         showAndConfigureDialog(dialog)
     }
@@ -1046,39 +1078,59 @@ class MainActivity : AppCompatActivity() {
         showAndConfigureDialog(dialog)
     }
 
-    private fun showAddDriveDialog() {
-        val etEmail = EditText(this).apply {
-            hint = "Correo de Google o nombre de cuenta"
-            setPadding(48, 32, 48, 16)
+    private fun startDriveAccountPicker() {
+        try {
+            val intent = AccountManager.newChooseAccountIntent(
+                null,
+                null,
+                arrayOf("com.google"),
+                false,
+                null,
+                null,
+                null,
+                null
+            )
+            driveAccountPickerLauncher.launch(intent)
+        } catch (e: Exception) {
+            Toast.makeText(this, "No se pudo abrir el selector de cuentas de Google", Toast.LENGTH_SHORT).show()
         }
-        val etToken = EditText(this).apply {
-            hint = "Token de acceso OAuth2 de Google Drive"
-            setPadding(48, 16, 48, 32)
-        }
-        val container = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(etEmail)
-            addView(etToken)
-        }
+    }
 
-        AlertDialog.Builder(this)
-            .setTitle("Conectar Google Drive")
-            .setView(container)
-            .setPositiveButton("Conectar") { _, _ ->
-                val email = etEmail.text.toString().trim()
-                val token = etToken.text.toString().trim()
-                if (token.isNotEmpty()) {
+    private fun requestDriveToken(accountName: String) {
+        val scope = "oauth2:https://www.googleapis.com/auth/drive"
+        binding.progressBar.visibility = View.VISIBLE
+        lifecycleScope.launch(Dispatchers.IO) {
+            try {
+                val token = GoogleAuthUtil.getToken(
+                    this@MainActivity,
+                    Account(accountName, "com.google"),
+                    scope
+                )
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
                     val config = DriveConnectionConfig(
                         id = UUID.randomUUID().toString(),
-                        accountEmail = email.ifBlank { "Cuenta Google" },
+                        accountEmail = accountName,
                         accessToken = token
                     )
                     connectionRepo.saveDriveConnection(config)
                     loadSavedConnectionsInDrawer()
-                    switchBackend(DriveStorageBackend(config))
+                    switchBackend(DriveStorageBackend(config, this@MainActivity))
+                    Toast.makeText(this@MainActivity, "Google Drive conectado: $accountName", Toast.LENGTH_LONG).show()
+                }
+            } catch (recoverable: UserRecoverableAuthException) {
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
+                    pendingDriveAccount = accountName
+                    driveConsentLauncher.launch(recoverable.intent)
+                }
+            } catch (e: Exception) {
+                withContext(Dispatchers.Main) {
+                    binding.progressBar.visibility = View.GONE
+                    val msg = e.localizedMessage ?: "Error de autenticación"
+                    Toast.makeText(this@MainActivity, "Google Drive: $msg", Toast.LENGTH_LONG).show()
                 }
             }
-            .setNegativeButton(R.string.action_cancel, null)
-            .show()
+        }
     }
 }
