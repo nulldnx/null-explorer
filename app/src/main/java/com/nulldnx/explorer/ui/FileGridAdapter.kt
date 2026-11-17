@@ -1,14 +1,19 @@
 package com.nulldnx.explorer.ui
 
+import android.graphics.Bitmap
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ImageView
+import androidx.core.graphics.drawable.RoundedBitmapDrawableFactory
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.nulldnx.explorer.R
 import com.nulldnx.explorer.databinding.ItemFileGridBinding
+import com.nulldnx.explorer.model.StorageBackendType
 import com.nulldnx.explorer.model.StorageItem
+import kotlinx.coroutines.Job
 
 class FileGridAdapter(
     private val onItemClick: (StorageItem) -> Unit,
@@ -72,10 +77,21 @@ class FileGridAdapter(
         holder.bind(getItem(position))
     }
 
+    override fun onViewRecycled(holder: FileViewHolder) {
+        super.onViewRecycled(holder)
+        holder.loadJob?.cancel()
+        holder.loadJob = null
+    }
+
     inner class FileViewHolder(private val binding: ItemFileGridBinding) :
         RecyclerView.ViewHolder(binding.root) {
 
+        var loadJob: Job? = null
+
         fun bind(item: StorageItem) {
+            loadJob?.cancel()
+            loadJob = null
+
             binding.tvName.text = item.name
 
             val isSelected = selectedItems.contains(item)
@@ -87,14 +103,33 @@ class FileGridAdapter(
                 binding.ivSelectedCheck.visibility = if (isSelectionMode) View.INVISIBLE else View.GONE
             }
 
+            // Reset icon scale and video badge
+            binding.ivVideoBadge.visibility = View.GONE
+            binding.ivIcon.scaleType = ImageView.ScaleType.FIT_CENTER
+
             if (item.isDirectory) {
                 binding.ivIcon.setImageResource(R.drawable.ic_folder)
                 binding.tvDetails.text = item.formattedDate()
             } else {
-                binding.ivIcon.setImageResource(getFileIcon(item.extension))
+                val defaultIcon = getFileIcon(item.extension)
+                binding.ivIcon.setImageResource(defaultIcon)
                 val size = item.formattedSize()
                 val date = item.formattedDate()
                 binding.tvDetails.text = if (size.isNotEmpty() && date.isNotEmpty()) "$size • $date" else size
+
+                if (item.backendType == StorageBackendType.LOCAL && ThumbnailLoader.isThumbnailSupported(item)) {
+                    val cached = ThumbnailLoader.getCachedThumbnail(item)
+                    if (cached != null) {
+                        applyThumbnail(cached, item)
+                    } else {
+                        val currentPath = item.path
+                        loadJob = ThumbnailLoader.loadThumbnailAsync(binding.root.context, item) { bitmap ->
+                            if (item.path == currentPath && bitmap != null) {
+                                applyThumbnail(bitmap, item)
+                            }
+                        }
+                    }
+                }
             }
 
             binding.root.setOnClickListener {
@@ -115,6 +150,17 @@ class FileGridAdapter(
                     toggleSelection(item)
                 }
                 true
+            }
+        }
+
+        private fun applyThumbnail(bitmap: Bitmap, item: StorageItem) {
+            val rounded = RoundedBitmapDrawableFactory.create(binding.root.resources, bitmap).apply {
+                cornerRadius = 14f
+            }
+            binding.ivIcon.scaleType = ImageView.ScaleType.CENTER_CROP
+            binding.ivIcon.setImageDrawable(rounded)
+            if (ThumbnailLoader.isVideo(item.extension.lowercase())) {
+                binding.ivVideoBadge.visibility = View.VISIBLE
             }
         }
 

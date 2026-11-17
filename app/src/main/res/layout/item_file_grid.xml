@@ -28,6 +28,15 @@
                 tools:ignore="ContentDescription" />
 
             <ImageView
+                android:id="@+id/ivVideoBadge"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_centerInParent="true"
+                app:srcCompat="@drawable/ic_play_badge"
+                android:visibility="gone"
+                tools:ignore="ContentDescription" />
+
+            <ImageView
                 android:id="@+id/ivSelectedCheck"
                 android:layout_width="20dp"
                 android:layout_height="20dp"
