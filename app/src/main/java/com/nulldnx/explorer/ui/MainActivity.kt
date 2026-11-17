@@ -5,6 +5,8 @@ import android.accounts.Account
 import android.accounts.AccountManager
 import android.app.Activity
 import android.app.Dialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -61,6 +63,8 @@ import com.nulldnx.explorer.model.FtpConnectionConfig
 import com.nulldnx.explorer.model.SmbConnectionConfig
 import com.nulldnx.explorer.model.StorageBackendType
 import com.nulldnx.explorer.model.StorageItem
+import com.nulldnx.explorer.server.FtpServer
+import com.nulldnx.explorer.server.FtpServerService
 import com.nulldnx.explorer.transfer.ClipboardState
 import com.nulldnx.explorer.transfer.TransferManager
 import kotlinx.coroutines.Dispatchers
@@ -876,6 +880,23 @@ class MainActivity : AppCompatActivity() {
             showAddConnectionDialog()
         }
 
+        binding.btnNetworkServer.setOnClickListener {
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            showFtpServerDialog()
+        }
+
+        lifecycleScope.launch {
+            FtpServerService.serverState.collect { state ->
+                if (state.isRunning) {
+                    binding.tvNetworkServerStatus.text = state.url
+                    binding.viewNetworkServerDot.setBackgroundResource(R.drawable.bg_status_dot_active)
+                } else {
+                    binding.tvNetworkServerStatus.text = "FTP • Detenido"
+                    binding.viewNetworkServerDot.setBackgroundResource(R.drawable.bg_status_dot_inactive)
+                }
+            }
+        }
+
         updateStorageSpaceInfo()
         loadSavedConnectionsInDrawer()
     }
@@ -909,9 +930,13 @@ class MainActivity : AppCompatActivity() {
             itemView.tvTitle.text = smbTitle
             itemView.tvSubtitle.text = "${config.host}/${config.share}"
             itemView.btnDelete.visibility = View.VISIBLE
+            itemView.btnEdit.visibility = View.VISIBLE
 
             itemView.root.setOnClickListener {
                 switchBackend(SmbStorageBackend(config))
+            }
+            itemView.btnEdit.setOnClickListener {
+                showAddSmbDialog(config)
             }
             itemView.btnDelete.setOnClickListener {
                 deleteSavedConnection("SMB", config.id, smbTitle)
@@ -927,9 +952,13 @@ class MainActivity : AppCompatActivity() {
             itemView.tvTitle.text = config.name
             itemView.tvSubtitle.text = "${config.host}:${config.port}"
             itemView.btnDelete.visibility = View.VISIBLE
+            itemView.btnEdit.visibility = View.VISIBLE
 
             itemView.root.setOnClickListener {
                 switchBackend(FtpStorageBackend(config))
+            }
+            itemView.btnEdit.setOnClickListener {
+                showAddFtpDialog(config)
             }
             itemView.btnDelete.setOnClickListener {
                 deleteSavedConnection("FTP", config.id, config.name)
@@ -1003,7 +1032,7 @@ class MainActivity : AppCompatActivity() {
         showAndConfigureDialog(dialog)
     }
 
-    private fun showAddFtpDialog() {
+    private fun showAddFtpDialog(existingConfig: FtpConnectionConfig? = null) {
         val dialog = Dialog(this)
         dialog.setContentView(R.layout.dialog_add_ftp)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -1014,9 +1043,20 @@ class MainActivity : AppCompatActivity() {
         val etUser = dialog.findViewById<EditText>(R.id.etFtpUser)
         val etPass = dialog.findViewById<EditText>(R.id.etFtpPassword)
         val cbPassive = dialog.findViewById<CheckBox>(R.id.cbFtpPassive)
+        val btnConnect = dialog.findViewById<Button>(R.id.btnConnect)
+
+        if (existingConfig != null) {
+            etName.setText(existingConfig.name)
+            etHost.setText(existingConfig.host)
+            etPort.setText(existingConfig.port.toString())
+            etUser.setText(existingConfig.user)
+            etPass.setText(existingConfig.password)
+            cbPassive?.isChecked = existingConfig.isPassive
+            btnConnect.text = "Guardar"
+        }
 
         dialog.findViewById<Button>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
-        dialog.findViewById<Button>(R.id.btnConnect).setOnClickListener {
+        btnConnect.setOnClickListener {
             val host = etHost.text.toString().trim()
             if (host.isEmpty()) {
                 etHost.error = "Ingresa la dirección IP o servidor"
@@ -1024,7 +1064,7 @@ class MainActivity : AppCompatActivity() {
             }
             val port = etPort.text.toString().toIntOrNull() ?: 21
             val config = FtpConnectionConfig(
-                id = UUID.randomUUID().toString(),
+                id = existingConfig?.id ?: UUID.randomUUID().toString(),
                 name = etName.text.toString().trim().ifBlank { host },
                 host = host,
                 port = port,
@@ -1040,7 +1080,7 @@ class MainActivity : AppCompatActivity() {
         showAndConfigureDialog(dialog)
     }
 
-    private fun showAddSmbDialog() {
+    private fun showAddSmbDialog(existingConfig: SmbConnectionConfig? = null) {
         val dialog = Dialog(this)
         dialog.setContentView(R.layout.dialog_add_smb)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -1053,6 +1093,18 @@ class MainActivity : AppCompatActivity() {
         val etPass = dialog.findViewById<EditText>(R.id.etSmbPassword)
         val cbGuest = dialog.findViewById<CheckBox>(R.id.cbSmbGuest)
         val btnScan = dialog.findViewById<Button>(R.id.btnScanLan)
+        val btnConnect = dialog.findViewById<Button>(R.id.btnConnect)
+
+        if (existingConfig != null) {
+            etName.setText(existingConfig.name)
+            etHost.setText(existingConfig.host)
+            etShare.setText(existingConfig.share)
+            etDomain.setText(existingConfig.domain)
+            etUser.setText(existingConfig.user)
+            etPass.setText(existingConfig.password)
+            cbGuest.isChecked = existingConfig.isGuest
+            btnConnect.text = "Guardar"
+        }
 
         cbGuest.setOnCheckedChangeListener { _, isChecked ->
             etUser.isEnabled = !isChecked
@@ -1083,7 +1135,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         dialog.findViewById<Button>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
-        dialog.findViewById<Button>(R.id.btnConnect).setOnClickListener {
+        btnConnect.setOnClickListener {
             var host = etHost.text.toString().trim()
             var share = etShare.text.toString().trim()
             if (host.isEmpty()) {
@@ -1109,7 +1161,7 @@ class MainActivity : AppCompatActivity() {
                 else -> host
             }
             val config = SmbConnectionConfig(
-                id = UUID.randomUUID().toString(),
+                id = existingConfig?.id ?: UUID.randomUUID().toString(),
                 name = defaultName,
                 host = host,
                 share = share,
@@ -1151,6 +1203,97 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
+        showAndConfigureDialog(dialog)
+    }
+
+    private fun showFtpServerDialog() {
+        val dialog = Dialog(this)
+        dialog.setContentView(R.layout.dialog_ftp_server)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val layoutRunning = dialog.findViewById<View>(R.id.layoutServerRunning)
+        val layoutStopped = dialog.findViewById<View>(R.id.layoutServerStopped)
+        val tvUrl = dialog.findViewById<TextView>(R.id.tvFtpUrl)
+        val tvUser = dialog.findViewById<TextView>(R.id.tvFtpUser)
+        val tvPass = dialog.findViewById<TextView>(R.id.tvFtpPassword)
+        val tvWifi = dialog.findViewById<TextView>(R.id.tvWifiInfo)
+        val btnCopy = dialog.findViewById<Button>(R.id.btnCopyUrl)
+        val btnToggle = dialog.findViewById<Button>(R.id.btnToggleServer)
+        val btnClose = dialog.findViewById<Button>(R.id.btnCloseDialog)
+        val statusDot = dialog.findViewById<View>(R.id.dialogStatusDot)
+
+        val cbAnonymous = dialog.findViewById<CheckBox>(R.id.cbAnonymous)
+        val cbRandom = dialog.findViewById<CheckBox>(R.id.cbRandomPassword)
+        val layoutCredentials = dialog.findViewById<View>(R.id.layoutCredentialsConfig)
+        val layoutCustom = dialog.findViewById<View>(R.id.layoutCustomPassword)
+        val etCustomUser = dialog.findViewById<EditText>(R.id.etCustomUser)
+        val etCustomPass = dialog.findViewById<EditText>(R.id.etCustomPass)
+
+        cbAnonymous.setOnCheckedChangeListener { _, isChecked ->
+            layoutCredentials.visibility = if (isChecked) View.GONE else View.VISIBLE
+        }
+        cbRandom.setOnCheckedChangeListener { _, isChecked ->
+            layoutCustom.visibility = if (isChecked) View.GONE else View.VISIBLE
+        }
+
+        fun updateUi(state: FtpServerService.ServerState) {
+            if (state.isRunning) {
+                layoutRunning.visibility = View.VISIBLE
+                layoutStopped.visibility = View.GONE
+                tvUrl.text = state.url
+                tvUser.text = if (state.isAnonymous) "(Anónimo)" else state.user
+                tvPass.text = if (state.isAnonymous) "(Sin clave)" else state.password
+                btnToggle.text = "Detener servicio"
+                statusDot.setBackgroundResource(R.drawable.bg_status_dot_active)
+            } else {
+                layoutRunning.visibility = View.GONE
+                layoutStopped.visibility = View.VISIBLE
+                val ip = FtpServer.getLocalIpAddress()
+                tvWifi.text = if (ip != null) "IP local detectada: $ip (Puerto: 2121)"
+                              else "No conectado a Wi-Fi (activa Wi-Fi o zona portátil)"
+                btnToggle.text = "Iniciar servicio"
+                statusDot.setBackgroundResource(R.drawable.bg_status_dot_inactive)
+            }
+        }
+
+        updateUi(FtpServerService.serverState.value)
+
+        btnCopy.setOnClickListener {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("FTP URL", tvUrl.text.toString()))
+            Toast.makeText(this, "Dirección copiada: ${tvUrl.text}", Toast.LENGTH_SHORT).show()
+        }
+
+        btnToggle.setOnClickListener {
+            if (FtpServerService.serverState.value.isRunning) {
+                FtpServerService.stop(this)
+            } else {
+                val ip = FtpServer.getLocalIpAddress()
+                if (ip == null) {
+                    Toast.makeText(this, "Por favor conéctate a una red Wi-Fi o activa un Punto de Acceso", Toast.LENGTH_LONG).show()
+                    return@setOnClickListener
+                }
+                val isAnon = cbAnonymous.isChecked
+                val user = if (isAnon) "anonymous"
+                           else if (cbRandom.isChecked) "pc"
+                           else etCustomUser.text.toString().trim().ifBlank { "pc" }
+                val pass = if (isAnon) ""
+                           else if (cbRandom.isChecked) (100000..999999).random().toString()
+                           else etCustomPass.text.toString().trim()
+                FtpServerService.start(this, port = 2121, user = user, pass = pass, isAnonymous = isAnon)
+            }
+        }
+
+        val job = lifecycleScope.launch {
+            FtpServerService.serverState.collect {
+                updateUi(it)
+            }
+        }
+        dialog.setOnDismissListener {
+            job.cancel()
+        }
+
+        btnClose.setOnClickListener { dialog.dismiss() }
         showAndConfigureDialog(dialog)
     }
 

@@ -1,0 +1,248 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_dialog_card">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="24dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginEnd="12dp"
+                app:srcCompat="@drawable/ic_share_network"
+                tools:ignore="ContentDescription" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="Acceso desde red"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                android:textColor="@color/light_text_primary" />
+
+            <View
+                android:id="@+id/dialogStatusDot"
+                android:layout_width="10dp"
+                android:layout_height="10dp"
+                android:background="@drawable/bg_status_dot_inactive" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="Accede y gestiona los archivos de este teléfono desde cualquier PC, laptop u otro dispositivo en la misma red Wi-Fi sin cables."
+            android:textSize="13sp"
+            android:textColor="@color/light_text_secondary"
+            android:lineSpacingExtra="2dp" />
+
+        <!-- Card: Server Active Details -->
+        <LinearLayout
+            android:id="@+id/layoutServerRunning"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:background="@drawable/bg_grid_card"
+            android:orientation="vertical"
+            android:padding="16dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="DIRECCIÓN FTP:"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                android:textColor="@color/light_text_secondary"
+                android:letterSpacing="0.05" />
+
+            <TextView
+                android:id="@+id/tvFtpUrl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:fontFamily="monospace"
+                android:textSize="17sp"
+                android:textStyle="bold"
+                android:textColor="@color/light_text_primary"
+                android:textIsSelectable="true"
+                tools:text="ftp://192.168.1.101:2121" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Usuario:"
+                        android:textSize="11sp"
+                        android:textColor="@color/light_text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvFtpUser"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/light_text_primary"
+                        tools:text="pc" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Contraseña:"
+                        android:textSize="11sp"
+                        android:textColor="@color/light_text_secondary" />
+
+                    <TextView
+                        android:id="@+id/tvFtpPassword"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="monospace"
+                        android:textSize="14sp"
+                        android:textStyle="bold"
+                        android:textColor="@color/light_text_primary"
+                        tools:text="123456" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <Button
+                android:id="@+id/btnCopyUrl"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:text="Copiar dirección FTP"
+                android:textAllCaps="false"
+                android:textColor="@color/light_text_primary"
+                app:strokeColor="@color/light_card_border" />
+        </LinearLayout>
+
+        <!-- Card: Server Stopped Options -->
+        <LinearLayout
+            android:id="@+id/layoutServerStopped"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:orientation="vertical">
+
+            <CheckBox
+                android:id="@+id/cbAnonymous"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Acceso anónimo (sin contraseña)"
+                android:textColor="@color/light_text_primary" />
+
+            <LinearLayout
+                android:id="@+id/layoutCredentialsConfig"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:orientation="vertical">
+
+                <CheckBox
+                    android:id="@+id/cbRandomPassword"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:checked="true"
+                    android:text="Generar contraseña aleatoria"
+                    android:textColor="@color/light_text_primary" />
+
+                <LinearLayout
+                    android:id="@+id/layoutCustomPassword"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <EditText
+                        android:id="@+id/etCustomUser"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:hint="Usuario (ej. pc)"
+                        android:singleLine="true"
+                        android:textColor="@color/light_text_primary"
+                        android:textColorHint="@color/light_text_secondary" />
+
+                    <EditText
+                        android:id="@+id/etCustomPass"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:layout_marginStart="8dp"
+                        android:hint="Contraseña"
+                        android:singleLine="true"
+                        android:textColor="@color/light_text_primary"
+                        android:textColorHint="@color/light_text_secondary" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvWifiInfo"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:textSize="12sp"
+                android:textColor="@color/light_text_secondary"
+                tools:text="IP local detectada: 192.168.1.101 (Puerto: 2121)" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnCloseDialog"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Cerrar"
+                android:textColor="@color/light_text_secondary" />
+
+            <Button
+                android:id="@+id/btnToggleServer"
+                style="@style/Widget.MaterialComponents.Button"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:text="Iniciar servicio" />
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

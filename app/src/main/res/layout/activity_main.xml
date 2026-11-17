@@ -468,6 +468,58 @@
                     android:textColor="?attr/explorerAccent"
                     android:letterSpacing="0.08" />
 
+                <!-- Acceso desde red (Servidor FTP) -->
+                <LinearLayout
+                    android:id="@+id/btnNetworkServer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:paddingStart="20dp"
+                    android:paddingEnd="16dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="12dp"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        app:srcCompat="@drawable/ic_share_network"
+                        tools:ignore="ContentDescription" />
+
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical"
+                        android:layout_marginStart="16dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Acceso desde red"
+                            android:textSize="14sp"
+                            android:textColor="?attr/explorerTextPrimary"
+                            android:fontFamily="sans-serif-medium" />
+
+                        <TextView
+                            android:id="@+id/tvNetworkServerStatus"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="FTP • Detenido"
+                            android:textSize="12sp"
+                            android:textColor="?attr/explorerTextSecondary" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/viewNetworkServerDot"
+                        android:layout_width="8dp"
+                        android:layout_height="8dp"
+                        android:background="@drawable/bg_status_dot_inactive" />
+                </LinearLayout>
+
                 <!-- + Conectar red / nube -->
                 <LinearLayout
                     android:id="@+id/btnAddConnection"
