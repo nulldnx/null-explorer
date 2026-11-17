@@ -38,5 +38,14 @@ interface StorageBackend {
         }
     }
 
-    fun getBreadcrumb(path: String): String = path
+    fun getBreadcrumb(path: String): String {
+        if (type == StorageBackendType.LOCAL) {
+            val root = rootPath.trimEnd('/')
+            val current = path.trimEnd('/')
+            if (current == root || current.isEmpty()) return rootDisplayName
+            val rel = current.removePrefix(root).trim('/')
+            return if (rel.isEmpty()) rootDisplayName else "$rootDisplayName > " + rel.replace("/", " > ")
+        }
+        return path
+    }
 }

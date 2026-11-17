@@ -74,19 +74,27 @@
                 </LinearLayout>
 
                 <ImageButton
+                    android:id="@+id/btnNewFolder"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:srcCompat="@drawable/ic_new_folder"
+                    tools:ignore="ContentDescription" />
+
+                <ImageButton
+                    android:id="@+id/btnSelectAll"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:srcCompat="@drawable/ic_select_all"
+                    tools:ignore="ContentDescription" />
+
+                <ImageButton
                     android:id="@+id/btnSearch"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     app:srcCompat="@drawable/ic_search"
-                    tools:ignore="ContentDescription" />
-
-                <ImageButton
-                    android:id="@+id/btnMenu"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    app:srcCompat="@drawable/ic_more_vert"
                     tools:ignore="ContentDescription" />
             </LinearLayout>
 
@@ -127,7 +135,7 @@
                     android:layout_width="40dp"
                     android:layout_height="40dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    app:srcCompat="@drawable/ic_file"
+                    app:srcCompat="@drawable/ic_copy"
                     tools:ignore="ContentDescription" />
 
                 <ImageButton

@@ -24,7 +24,8 @@ class DriveStorageBackend(
 
     override val type: StorageBackendType = StorageBackendType.DRIVE
     override val rootPath: String = "root"
-    override val rootDisplayName: String = "Google Drive (${config.accountEmail.ifBlank { "Mi Unidad" }})"
+    private val username: String = config.accountEmail.substringBefore('@').lowercase().ifBlank { "drive" }
+    override val rootDisplayName: String = username
 
     private val folderMime = "application/vnd.google-apps.folder"
 
@@ -32,7 +33,7 @@ class DriveStorageBackend(
     private val nameMap = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     init {
-        nameMap["root"] = "Mi Unidad"
+        nameMap["root"] = username
     }
 
     override fun getParentPath(currentPath: String): String? {
@@ -49,7 +50,7 @@ class DriveStorageBackend(
 
     override fun getBreadcrumb(path: String): String {
         val trimmed = if (path.isBlank() || path == "/") "root" else path
-        if (trimmed == "root") return "Google Drive"
+        if (trimmed == "root") return rootDisplayName
         val parts = mutableListOf<String>()
         var curr: String? = trimmed
         val visited = mutableSetOf<String>()
@@ -58,7 +59,7 @@ class DriveStorageBackend(
             parts.add(0, nameMap[curr] ?: curr)
             curr = parentMap[curr]
         }
-        return "Google Drive > " + parts.joinToString(" > ")
+        return "$rootDisplayName > " + parts.joinToString(" > ")
     }
 
     @Volatile

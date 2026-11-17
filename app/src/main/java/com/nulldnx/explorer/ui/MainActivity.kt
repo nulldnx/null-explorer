@@ -190,9 +190,17 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
-        // 3-dots Menu
-        binding.btnMenu.setOnClickListener { view ->
-            showOverflowMenu(view)
+        // Top Bar Action Buttons
+        binding.btnNewFolder.setOnClickListener {
+            showNewFolderDialog()
+        }
+
+        binding.btnSelectAll.setOnClickListener {
+            if (adapter.selectedItems.size == adapter.currentList.size && adapter.currentList.isNotEmpty()) {
+                adapter.clearSelection()
+            } else {
+                adapter.selectAll()
+            }
         }
 
         // Multi-select Action Mode
@@ -548,23 +556,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun showOverflowMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(0, 1, 0, R.string.menu_new_folder)
-        popup.menu.add(0, 2, 0, R.string.menu_select_all)
-        popup.menu.add(0, 3, 0, if (showHiddenFiles) getString(R.string.menu_hide_hidden) else getString(R.string.menu_show_hidden))
-
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> showNewFolderDialog()
-                2 -> adapter.selectAll()
-                3 -> toggleHiddenFiles()
-            }
-            true
-        }
-        popup.show()
-    }
-
     private fun showSelectionMoreMenu(anchor: View) {
         val popup = PopupMenu(this, anchor)
         val selected = adapter.selectedItems.toList()
@@ -879,7 +870,12 @@ class MainActivity : AppCompatActivity() {
         smbList.forEach { config ->
             val itemView = ItemDrawerConnectionBinding.inflate(LayoutInflater.from(this), binding.layoutSavedConnections, false)
             itemView.ivIcon.setImageResource(R.drawable.ic_network)
-            itemView.tvTitle.text = config.name
+            val smbTitle = when {
+                config.name.isNotBlank() && !config.name.contains('/') -> config.name
+                config.user.isNotBlank() -> config.user.lowercase()
+                else -> config.host
+            }
+            itemView.tvTitle.text = smbTitle
             itemView.tvSubtitle.text = "${config.host}/${config.share}"
             itemView.btnDelete.visibility = View.VISIBLE
 
@@ -887,7 +883,7 @@ class MainActivity : AppCompatActivity() {
                 switchBackend(SmbStorageBackend(config))
             }
             itemView.btnDelete.setOnClickListener {
-                deleteSavedConnection("SMB", config.id, config.name)
+                deleteSavedConnection("SMB", config.id, smbTitle)
             }
             binding.layoutSavedConnections.addView(itemView.root)
         }
@@ -915,7 +911,8 @@ class MainActivity : AppCompatActivity() {
         driveList.forEach { config ->
             val itemView = ItemDrawerConnectionBinding.inflate(LayoutInflater.from(this), binding.layoutSavedConnections, false)
             itemView.ivIcon.setImageResource(R.drawable.ic_cloud)
-            itemView.tvTitle.text = config.accountEmail
+            val username = config.accountEmail.substringBefore('@').lowercase().ifBlank { "drive" }
+            itemView.tvTitle.text = username
             itemView.tvSubtitle.text = "Google Drive"
             itemView.btnDelete.visibility = View.VISIBLE
 
@@ -923,7 +920,7 @@ class MainActivity : AppCompatActivity() {
                 switchBackend(DriveStorageBackend(config, this@MainActivity))
             }
             itemView.btnDelete.setOnClickListener {
-                deleteSavedConnection("Drive", config.id, config.accountEmail)
+                deleteSavedConnection("Drive", config.id, username)
             }
             binding.layoutSavedConnections.addView(itemView.root)
         }
@@ -1075,9 +1072,14 @@ class MainActivity : AppCompatActivity() {
                 etShare.error = "Ingresa el nombre del recurso compartido (ej. back, storage)"
                 return@setOnClickListener
             }
+            val defaultName = when {
+                etName.text.isNotBlank() -> etName.text.toString().trim()
+                etUser.text.isNotBlank() -> etUser.text.toString().trim().lowercase()
+                else -> host
+            }
             val config = SmbConnectionConfig(
                 id = UUID.randomUUID().toString(),
-                name = etName.text.toString().trim().ifBlank { "$host/$share" },
+                name = defaultName,
                 host = host,
                 share = share,
                 domain = etDomain.text.toString().trim(),
@@ -1159,7 +1161,8 @@ class MainActivity : AppCompatActivity() {
                     connectionRepo.saveDriveConnection(config)
                     loadSavedConnectionsInDrawer()
                     switchBackend(DriveStorageBackend(config, this@MainActivity))
-                    Toast.makeText(this@MainActivity, "Google Drive conectado: $accountName", Toast.LENGTH_LONG).show()
+                    val username = accountName.substringBefore('@').lowercase().ifBlank { accountName }
+                    Toast.makeText(this@MainActivity, "Google Drive conectado: $username", Toast.LENGTH_SHORT).show()
                 }
             } catch (recoverable: UserRecoverableAuthException) {
                 withContext(Dispatchers.Main) {

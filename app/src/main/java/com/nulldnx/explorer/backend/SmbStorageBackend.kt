@@ -24,7 +24,16 @@ class SmbStorageBackend(
 
     override val type: StorageBackendType = StorageBackendType.SMB
     override val rootPath: String = ""
-    override val rootDisplayName: String = config.name.ifBlank { "${config.host}/${config.share}" }
+    override val rootDisplayName: String = when {
+        config.name.isNotBlank() && !config.name.contains('/') -> config.name
+        config.user.isNotBlank() -> config.user.lowercase()
+        else -> config.host
+    }
+
+    override fun getBreadcrumb(path: String): String {
+        val trimmed = path.trim('/')
+        return if (trimmed.isEmpty()) rootDisplayName else "$rootDisplayName > " + trimmed.replace("/", " > ")
+    }
 
     private var smbClient: SMBClient? = null
     private var connection: Connection? = null
