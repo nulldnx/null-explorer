@@ -63,7 +63,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
-            android:hint="Recurso compartido (ej. Public, Compartido) *"
+            android:hint="Recurso compartido (ej. back, storage, Public) *"
             android:textColor="@color/light_text_primary"
             android:textColorHint="@color/light_text_secondary"
             android:singleLine="true" />

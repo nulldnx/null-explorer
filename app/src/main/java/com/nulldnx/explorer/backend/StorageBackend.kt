@@ -10,7 +10,7 @@ interface StorageBackend {
     val rootPath: String
     val rootDisplayName: String
 
-    suspend fun listFiles(path: String, showHidden: Boolean): List<StorageItem>
+    suspend fun listFiles(path: String, showHidden: Boolean = false): List<StorageItem>
     suspend fun createFolder(parentPath: String, folderName: String): Boolean
     suspend fun delete(item: StorageItem): Boolean
     suspend fun rename(item: StorageItem, newName: String): Boolean

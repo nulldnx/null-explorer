@@ -356,10 +356,22 @@ class MainActivity : AppCompatActivity() {
                 val items = currentBackend.listFiles(path, showHiddenFiles)
                 currentFiles = items
                 binding.progressBar.visibility = View.GONE
+                binding.tvEmpty.setText(R.string.empty_folder)
                 renderFiles(items)
             } catch (e: Exception) {
                 binding.progressBar.visibility = View.GONE
-                Toast.makeText(this@MainActivity, "Error al listar: ${e.message}", Toast.LENGTH_SHORT).show()
+                val msg = e.message ?: ""
+                val errorMsg = when {
+                    msg.contains("STATUS_BAD_NETWORK_NAME", ignoreCase = true) ->
+                        "El recurso compartido no existe en el servidor Samba."
+                    msg.contains("STATUS_LOGON_FAILURE", ignoreCase = true) ->
+                        "Error de usuario o contraseña en Samba."
+                    msg.contains("STATUS_ACCESS_DENIED", ignoreCase = true) ->
+                        "Acceso denegado al recurso Samba."
+                    else -> "Error al listar: ${e.localizedMessage ?: e.message}"
+                }
+                Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
+                binding.tvEmpty.text = errorMsg
                 binding.tvEmpty.visibility = View.VISIBLE
             }
         }
@@ -1060,7 +1072,7 @@ class MainActivity : AppCompatActivity() {
                 share = parts[1]
             }
             if (share.isEmpty()) {
-                etShare.error = "Ingresa el nombre del recurso compartido (ej. Public)"
+                etShare.error = "Ingresa el nombre del recurso compartido (ej. back, storage)"
                 return@setOnClickListener
             }
             val config = SmbConnectionConfig(
@@ -1073,10 +1085,38 @@ class MainActivity : AppCompatActivity() {
                 password = etPass.text.toString().trim(),
                 isGuest = cbGuest.isChecked
             )
-            connectionRepo.saveSmbConnection(config)
-            dialog.dismiss()
-            loadSavedConnectionsInDrawer()
-            switchBackend(SmbStorageBackend(config))
+
+            val progress = showProgressDialog("Verificando conexión...", "Conectando al servidor Samba...")
+            lifecycleScope.launch {
+                try {
+                    val backend = SmbStorageBackend(config)
+                    backend.listFiles("", showHidden = false) // Test listing
+                    progress.dismiss()
+                    connectionRepo.saveSmbConnection(config)
+                    dialog.dismiss()
+                    loadSavedConnectionsInDrawer()
+                    switchBackend(backend)
+                } catch (e: Exception) {
+                    progress.dismiss()
+                    val msg = e.message ?: ""
+                    when {
+                        msg.contains("STATUS_BAD_NETWORK_NAME", ignoreCase = true) -> {
+                            etShare.error = "Recurso no encontrado. En tu PC se llama 'back' o 'storage'"
+                            Toast.makeText(this@MainActivity, "El recurso compartido '$share' no existe en el servidor", Toast.LENGTH_LONG).show()
+                        }
+                        msg.contains("STATUS_LOGON_FAILURE", ignoreCase = true) -> {
+                            etPass.error = "Usuario o contraseña incorrectos"
+                            Toast.makeText(this@MainActivity, "Error de autenticación. Verifica usuario y contraseña (invitado deshabilitado)", Toast.LENGTH_LONG).show()
+                        }
+                        msg.contains("STATUS_ACCESS_DENIED", ignoreCase = true) -> {
+                            Toast.makeText(this@MainActivity, "Acceso denegado a '$share' con ese usuario", Toast.LENGTH_LONG).show()
+                        }
+                        else -> {
+                            Toast.makeText(this@MainActivity, "Error al conectar: ${e.localizedMessage ?: e.message}", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
+            }
         }
         showAndConfigureDialog(dialog)
     }

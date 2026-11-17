@@ -56,31 +56,26 @@ class SmbStorageBackend(
     }
 
     override suspend fun listFiles(path: String, showHidden: Boolean): List<StorageItem> = withContext(Dispatchers.IO) {
-        try {
-            val share = getConnectedShare()
-            val smbPath = path.trimStart('/')
-            val list = share.list(smbPath)
+        val share = getConnectedShare()
+        val smbPath = path.trimStart('/')
+        val list = share.list(smbPath)
 
-            list.mapNotNull { info ->
-                val name = info.fileName
-                if (name == "." || name == "..") return@mapNotNull null
-                if (!showHidden && name.startsWith(".")) return@mapNotNull null
+        list.mapNotNull { info ->
+            val name = info.fileName
+            if (name == "." || name == "..") return@mapNotNull null
+            if (!showHidden && name.startsWith(".")) return@mapNotNull null
 
-                val isDir = (info.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
-                val itemPath = if (smbPath.isEmpty()) name else "$smbPath/$name"
+            val isDir = (info.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
+            val itemPath = if (smbPath.isEmpty()) name else "$smbPath/$name"
 
-                StorageItem(
-                    name = name,
-                    path = itemPath,
-                    size = if (isDir) 0L else info.endOfFile,
-                    lastModified = info.lastWriteTime?.toEpochMillis() ?: 0L,
-                    isDirectory = isDir,
-                    backendType = StorageBackendType.SMB
-                )
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
+            StorageItem(
+                name = name,
+                path = itemPath,
+                size = if (isDir) 0L else info.endOfFile,
+                lastModified = info.lastWriteTime?.toEpochMillis() ?: 0L,
+                isDirectory = isDir,
+                backendType = StorageBackendType.SMB
+            )
         }
     }
 
