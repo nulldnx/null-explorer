@@ -3,6 +3,7 @@ package com.nulldnx.explorer.backend
 import com.hierynomus.msdtyp.AccessMask
 import com.hierynomus.msfscc.FileAttributes
 import com.hierynomus.mssmb2.SMB2CreateDisposition
+import com.hierynomus.mssmb2.SMB2CreateOptions
 import com.hierynomus.mssmb2.SMB2ShareAccess
 import com.hierynomus.smbj.SMBClient
 import com.hierynomus.smbj.auth.AuthenticationContext
@@ -64,9 +65,11 @@ class SmbStorageBackend(
         share
     }
 
+    private fun toSmbPath(path: String): String = path.replace('/', '\\').trim('\\')
+
     override suspend fun listFiles(path: String, showHidden: Boolean): List<StorageItem> = withContext(Dispatchers.IO) {
         val share = getConnectedShare()
-        val smbPath = path.trimStart('/')
+        val smbPath = toSmbPath(path)
         val list = share.list(smbPath)
 
         list.mapNotNull { info ->
@@ -75,7 +78,8 @@ class SmbStorageBackend(
             if (!showHidden && name.startsWith(".")) return@mapNotNull null
 
             val isDir = (info.fileAttributes and FileAttributes.FILE_ATTRIBUTE_DIRECTORY.value) != 0L
-            val itemPath = if (smbPath.isEmpty()) name else "$smbPath/$name"
+            val normalizedParent = path.trim('/')
+            val itemPath = if (normalizedParent.isEmpty()) name else "$normalizedParent/$name"
 
             StorageItem(
                 name = name,
@@ -91,8 +95,8 @@ class SmbStorageBackend(
     override suspend fun createFolder(parentPath: String, folderName: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val share = getConnectedShare()
-            val p = parentPath.trimStart('/')
-            val target = if (p.isEmpty()) folderName else "$p/$folderName"
+            val p = toSmbPath(parentPath)
+            val target = if (p.isEmpty()) folderName else "$p\\$folderName"
             share.mkdir(target)
             true
         } catch (e: Exception) {
@@ -104,11 +108,49 @@ class SmbStorageBackend(
     override suspend fun delete(item: StorageItem): Boolean = withContext(Dispatchers.IO) {
         try {
             val share = getConnectedShare()
-            val p = item.path.trimStart('/')
+            val p = toSmbPath(item.path)
             if (item.isDirectory) {
-                share.rmdir(p, true)
+                try {
+                    share.rmdir(p, true)
+                } catch (e: Exception) {
+                    val dir = share.openDirectory(
+                        p,
+                        EnumSet.of(AccessMask.DELETE),
+                        null,
+                        SMB2ShareAccess.ALL,
+                        SMB2CreateDisposition.FILE_OPEN,
+                        EnumSet.of(SMB2CreateOptions.FILE_DIRECTORY_FILE, SMB2CreateOptions.FILE_DELETE_ON_CLOSE)
+                    )
+                    dir.close()
+                }
             } else {
-                share.rm(p)
+                try {
+                    share.rm(p)
+                } catch (e: Exception) {
+                    try {
+                        val file = share.openFile(
+                            p,
+                            EnumSet.of(AccessMask.DELETE),
+                            null,
+                            SMB2ShareAccess.ALL,
+                            SMB2CreateDisposition.FILE_OPEN,
+                            EnumSet.of(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE)
+                        )
+                        file.use {
+                            it.deleteOnClose()
+                        }
+                    } catch (e2: Exception) {
+                        val file = share.openFile(
+                            p,
+                            EnumSet.of(AccessMask.DELETE),
+                            null,
+                            SMB2ShareAccess.ALL,
+                            SMB2CreateDisposition.FILE_OPEN,
+                            EnumSet.of(SMB2CreateOptions.FILE_NON_DIRECTORY_FILE, SMB2CreateOptions.FILE_DELETE_ON_CLOSE)
+                        )
+                        file.close()
+                    }
+                }
             }
             true
         } catch (e: Exception) {
@@ -120,9 +162,9 @@ class SmbStorageBackend(
     override suspend fun rename(item: StorageItem, newName: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val share = getConnectedShare()
-            val p = item.path.trimStart('/')
-            val parent = p.substringBeforeLast('/', "")
-            val target = if (parent.isEmpty()) newName else "$parent/$newName"
+            val p = toSmbPath(item.path)
+            val parent = p.substringBeforeLast('\\', "")
+            val target = if (parent.isEmpty()) newName else "$parent\\$newName"
             val file = share.openFile(
                 p,
                 EnumSet.of(AccessMask.GENERIC_ALL),
@@ -144,16 +186,36 @@ class SmbStorageBackend(
     override suspend fun openInputStream(path: String): InputStream? = withContext(Dispatchers.IO) {
         try {
             val share = getConnectedShare()
-            val p = path.trimStart('/')
-            val file = share.openFile(
-                p,
-                EnumSet.of(AccessMask.GENERIC_READ),
-                null,
-                SMB2ShareAccess.ALL,
-                SMB2CreateDisposition.FILE_OPEN,
-                null
-            )
-            file.inputStream
+            val p = toSmbPath(path)
+            val file = try {
+                share.openFile(
+                    p,
+                    EnumSet.of(AccessMask.GENERIC_READ),
+                    null,
+                    SMB2ShareAccess.ALL,
+                    SMB2CreateDisposition.FILE_OPEN,
+                    null
+                )
+            } catch (e: Exception) {
+                share.openFile(
+                    p,
+                    EnumSet.of(AccessMask.FILE_READ_DATA),
+                    null,
+                    SMB2ShareAccess.ALL,
+                    SMB2CreateDisposition.FILE_OPEN,
+                    null
+                )
+            }
+            val stream = file.inputStream
+            object : java.io.FilterInputStream(stream) {
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        try { file.close() } catch (ignored: Exception) {}
+                    }
+                }
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             null
@@ -163,7 +225,7 @@ class SmbStorageBackend(
     override suspend fun openOutputStream(path: String): OutputStream? = withContext(Dispatchers.IO) {
         try {
             val share = getConnectedShare()
-            val p = path.trimStart('/')
+            val p = toSmbPath(path)
             val file = share.openFile(
                 p,
                 EnumSet.of(AccessMask.GENERIC_WRITE),
@@ -172,7 +234,16 @@ class SmbStorageBackend(
                 SMB2CreateDisposition.FILE_OVERWRITE_IF,
                 null
             )
-            file.outputStream
+            val stream = file.outputStream
+            object : java.io.FilterOutputStream(stream) {
+                override fun close() {
+                    try {
+                        super.close()
+                    } finally {
+                        try { file.close() } catch (ignored: Exception) {}
+                    }
+                }
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             null
@@ -182,7 +253,7 @@ class SmbStorageBackend(
     override suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) {
         try {
             val share = getConnectedShare()
-            val p = path.trimStart('/')
+            val p = toSmbPath(path)
             share.fileExists(p) || share.folderExists(p)
         } catch (e: Exception) {
             false

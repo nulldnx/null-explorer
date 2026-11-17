@@ -502,7 +502,7 @@ class MainActivity : AppCompatActivity() {
             if (inStream != null) {
                 withContext(Dispatchers.IO) {
                     FileOutputStream(cacheFile).use { outStream ->
-                        inStream.copyTo(outStream)
+                        inStream.use { it.copyTo(outStream) }
                     }
                 }
                 progressDialog.dismiss()
@@ -721,10 +721,24 @@ class MainActivity : AppCompatActivity() {
             .setPositiveButton(R.string.action_delete) { _, _ ->
                 val progress = showProgressDialog("Eliminando...", "Borrando archivos...")
                 lifecycleScope.launch {
-                    selected.forEach { currentBackend.delete(it) }
+                    var failedCount = 0
+                    selected.forEach { item ->
+                        val ok = currentBackend.delete(item)
+                        if (!ok) {
+                            failedCount++
+                        }
+                    }
                     progress.dismiss()
                     adapter.clearSelection()
                     loadDirectory(currentPath)
+                    if (failedCount > 0) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            if (failedCount == selected.size) "No se pudo eliminar el archivo o carpeta"
+                            else "No se pudieron eliminar $failedCount de ${selected.size} elementos",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
             .setNegativeButton(R.string.action_cancel, null)
