@@ -190,18 +190,31 @@ class MainActivity : AppCompatActivity() {
             override fun afterTextChanged(s: Editable?) {}
         })
 
+        // Swipe to Refresh gesture
+        binding.swipeRefreshLayout.setColorSchemeColors(
+            ContextCompat.getColor(this, R.color.black)
+        )
+        binding.swipeRefreshLayout.setOnRefreshListener {
+            loadDirectory(currentPath, isPullToRefresh = true)
+        }
+
         // Top Bar Action Buttons
         binding.btnNewFolder.setOnClickListener {
             showNewFolderDialog()
         }
 
-        binding.btnSelectAll.setOnClickListener {
-            if (adapter.selectedItems.size == adapter.currentList.size && adapter.currentList.isNotEmpty()) {
-                adapter.clearSelection()
-            } else {
-                adapter.selectAll()
+        val toggleSelectAll = {
+            if (adapter.currentList.isNotEmpty()) {
+                if (adapter.selectedItems.size == adapter.currentList.size) {
+                    adapter.clearSelection()
+                } else {
+                    adapter.selectAll()
+                }
             }
         }
+
+        binding.btnSelectAll.setOnClickListener { toggleSelectAll() }
+        binding.btnActionSelectAll.setOnClickListener { toggleSelectAll() }
 
         // Multi-select Action Mode
         binding.btnCancelSelection.setOnClickListener {
@@ -352,11 +365,13 @@ class MainActivity : AppCompatActivity() {
         loadDirectory(parent)
     }
 
-    private fun loadDirectory(path: String) {
+    private fun loadDirectory(path: String, isPullToRefresh: Boolean = false) {
         currentPath = path
         updateHeaderTitles()
 
-        binding.progressBar.visibility = View.VISIBLE
+        if (!isPullToRefresh) {
+            binding.progressBar.visibility = View.VISIBLE
+        }
         binding.tvEmpty.visibility = View.GONE
 
         lifecycleScope.launch {
@@ -364,10 +379,12 @@ class MainActivity : AppCompatActivity() {
                 val items = currentBackend.listFiles(path, showHiddenFiles)
                 currentFiles = items
                 binding.progressBar.visibility = View.GONE
+                binding.swipeRefreshLayout.isRefreshing = false
                 binding.tvEmpty.setText(R.string.empty_folder)
                 renderFiles(items)
             } catch (e: Exception) {
                 binding.progressBar.visibility = View.GONE
+                binding.swipeRefreshLayout.isRefreshing = false
                 val msg = e.message ?: ""
                 val errorMsg = when {
                     msg.contains("STATUS_BAD_NETWORK_NAME", ignoreCase = true) ->

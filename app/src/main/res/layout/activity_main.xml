@@ -139,6 +139,14 @@
                     tools:ignore="ContentDescription" />
 
                 <ImageButton
+                    android:id="@+id/btnActionSelectAll"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    app:srcCompat="@drawable/ic_select_all"
+                    tools:ignore="ContentDescription" />
+
+                <ImageButton
                     android:id="@+id/btnActionDelete"
                     android:layout_width="40dp"
                     android:layout_height="40dp"
@@ -202,13 +210,19 @@
                 android:layout_height="0dp"
                 android:layout_weight="1">
 
-                <androidx.recyclerview.widget.RecyclerView
-                    android:id="@+id/rvFiles"
+                <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+                    android:id="@+id/swipeRefreshLayout"
                     android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:padding="6dp"
-                    android:clipToPadding="false"
-                    android:scrollbars="vertical" />
+                    android:layout_height="match_parent">
+
+                    <androidx.recyclerview.widget.RecyclerView
+                        android:id="@+id/rvFiles"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:padding="6dp"
+                        android:clipToPadding="false"
+                        android:scrollbars="vertical" />
+                </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
 
                 <ProgressBar
                     android:id="@+id/progressBar"
