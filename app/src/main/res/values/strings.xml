@@ -34,6 +34,26 @@
     <!-- Empty State -->
     <string name="empty_folder">This folder is empty</string>
 
+    <!-- App Manager -->
+    <string name="title_app_manager">Apps</string>
+    <string name="drawer_apps">Apps</string>
+    <string name="drawer_apps_desc">Installed &amp; System apps</string>
+    <string name="tab_user_apps">Installed (%d)</string>
+    <string name="tab_system_apps">System (%d)</string>
+    <string name="tab_all_apps">All (%d)</string>
+    <string name="search_apps_hint">Search apps...</string>
+    <string name="action_open_app">Open</string>
+    <string name="action_app_info">App info</string>
+    <string name="action_extract_apk">Extract APK</string>
+    <string name="action_share_apk">Share APK</string>
+    <string name="action_uninstall">Uninstall</string>
+    <string name="apk_extracted_success">Extracted to %s</string>
+    <string name="apk_extract_failed">Failed to extract APK</string>
+    <string name="no_apps_found">No applications found</string>
+    <string name="badge_system">System</string>
+    <string name="sort_by_name">Sort by Name</string>
+    <string name="sort_by_size">Sort by Size</string>
+
     <!-- Permissions -->
     <string name="permission_required">File access permission is required to explore storage.</string>
     <string name="grant_permission">Grant permission</string>

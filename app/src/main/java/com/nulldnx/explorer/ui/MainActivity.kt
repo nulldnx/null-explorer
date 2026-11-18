@@ -890,6 +890,11 @@ class MainActivity : AppCompatActivity() {
             switchBackend(LocalStorageBackend(this))
         }
 
+        binding.btnAppsManager.setOnClickListener {
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            startActivity(Intent(this, AppManagerActivity::class.java))
+        }
+
         binding.btnAddConnection.setOnClickListener {
             binding.drawerLayout.closeDrawer(GravityCompat.START)
             showAddConnectionDialog()
@@ -906,7 +911,7 @@ class MainActivity : AppCompatActivity() {
                     binding.tvNetworkServerStatus.text = state.url
                     binding.viewNetworkServerDot.setBackgroundResource(R.drawable.bg_status_dot_active)
                 } else {
-                    binding.tvNetworkServerStatus.text = "FTP • Detenido"
+                    binding.tvNetworkServerStatus.text = "FTP • Stopped"
                     binding.viewNetworkServerDot.setBackgroundResource(R.drawable.bg_status_dot_inactive)
                 }
             }

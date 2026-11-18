@@ -23,6 +23,9 @@
     <!-- Haptic vibration for long-press toggle -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- Query all packages for App Manager -->
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" tools:ignore="QueryAllPackagesPermission" />
+
     <application
         android:name=".ExplorerApplication"
         android:allowBackup="true"
@@ -43,6 +46,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.AppManagerActivity"
+            android:exported="false"
+            android:label="@string/title_app_manager"
+            android:windowSoftInputMode="adjustResize" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
