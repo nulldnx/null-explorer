@@ -11,6 +11,7 @@
         android:padding="24dp">
 
         <TextView
+            android:id="@+id/tvSmbDialogTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Conectar a Samba (SMB)"
@@ -115,8 +116,22 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:gravity="end"
+            android:gravity="center_vertical"
             android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnDeleteConnection"
+                style="@style/Widget.MaterialComponents.Button.TextButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Eliminar"
+                android:textColor="#D32F2F"
+                android:visibility="gone" />
+
+            <View
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:layout_weight="1" />
 
             <Button
                 android:id="@+id/btnCancel"

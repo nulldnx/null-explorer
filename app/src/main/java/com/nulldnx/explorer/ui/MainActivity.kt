@@ -929,17 +929,13 @@ class MainActivity : AppCompatActivity() {
             }
             itemView.tvTitle.text = smbTitle
             itemView.tvSubtitle.text = "${config.host}/${config.share}"
-            itemView.btnDelete.visibility = View.VISIBLE
-            itemView.btnEdit.visibility = View.VISIBLE
 
             itemView.root.setOnClickListener {
                 switchBackend(SmbStorageBackend(config))
             }
-            itemView.btnEdit.setOnClickListener {
+            itemView.root.setOnLongClickListener {
                 showAddSmbDialog(config)
-            }
-            itemView.btnDelete.setOnClickListener {
-                deleteSavedConnection("SMB", config.id, smbTitle)
+                true
             }
             binding.layoutSavedConnections.addView(itemView.root)
         }
@@ -951,17 +947,13 @@ class MainActivity : AppCompatActivity() {
             itemView.ivIcon.setImageResource(R.drawable.ic_storage)
             itemView.tvTitle.text = config.name
             itemView.tvSubtitle.text = "${config.host}:${config.port}"
-            itemView.btnDelete.visibility = View.VISIBLE
-            itemView.btnEdit.visibility = View.VISIBLE
 
             itemView.root.setOnClickListener {
                 switchBackend(FtpStorageBackend(config))
             }
-            itemView.btnEdit.setOnClickListener {
+            itemView.root.setOnLongClickListener {
                 showAddFtpDialog(config)
-            }
-            itemView.btnDelete.setOnClickListener {
-                deleteSavedConnection("FTP", config.id, config.name)
+                true
             }
             binding.layoutSavedConnections.addView(itemView.root)
         }
@@ -974,13 +966,13 @@ class MainActivity : AppCompatActivity() {
             val username = config.accountEmail.substringBefore('@').lowercase().ifBlank { "drive" }
             itemView.tvTitle.text = username
             itemView.tvSubtitle.text = "Google Drive"
-            itemView.btnDelete.visibility = View.VISIBLE
 
             itemView.root.setOnClickListener {
                 switchBackend(DriveStorageBackend(config, this@MainActivity))
             }
-            itemView.btnDelete.setOnClickListener {
+            itemView.root.setOnLongClickListener {
                 deleteSavedConnection("Drive", config.id, username)
+                true
             }
             binding.layoutSavedConnections.addView(itemView.root)
         }
@@ -1037,6 +1029,7 @@ class MainActivity : AppCompatActivity() {
         dialog.setContentView(R.layout.dialog_add_ftp)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
+        val tvTitle = dialog.findViewById<TextView>(R.id.tvFtpDialogTitle)
         val etName = dialog.findViewById<EditText>(R.id.etFtpName)
         val etHost = dialog.findViewById<EditText>(R.id.etFtpHost)
         val etPort = dialog.findViewById<EditText>(R.id.etFtpPort)
@@ -1044,8 +1037,10 @@ class MainActivity : AppCompatActivity() {
         val etPass = dialog.findViewById<EditText>(R.id.etFtpPassword)
         val cbPassive = dialog.findViewById<CheckBox>(R.id.cbFtpPassive)
         val btnConnect = dialog.findViewById<Button>(R.id.btnConnect)
+        val btnDeleteConnection = dialog.findViewById<Button>(R.id.btnDeleteConnection)
 
         if (existingConfig != null) {
+            tvTitle?.text = "Editar conexión FTP"
             etName.setText(existingConfig.name)
             etHost.setText(existingConfig.host)
             etPort.setText(existingConfig.port.toString())
@@ -1053,6 +1048,15 @@ class MainActivity : AppCompatActivity() {
             etPass.setText(existingConfig.password)
             cbPassive?.isChecked = existingConfig.isPassive
             btnConnect.text = "Guardar"
+            btnDeleteConnection?.visibility = View.VISIBLE
+            btnDeleteConnection?.setOnClickListener {
+                dialog.dismiss()
+                deleteSavedConnection("FTP", existingConfig.id, existingConfig.name.ifBlank { existingConfig.host })
+            }
+        } else {
+            tvTitle?.text = "Conectar a Servidor FTP"
+            btnConnect.text = "Conectar"
+            btnDeleteConnection?.visibility = View.GONE
         }
 
         dialog.findViewById<Button>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
@@ -1085,6 +1089,7 @@ class MainActivity : AppCompatActivity() {
         dialog.setContentView(R.layout.dialog_add_smb)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
+        val tvTitle = dialog.findViewById<TextView>(R.id.tvSmbDialogTitle)
         val etHost = dialog.findViewById<EditText>(R.id.etSmbHost)
         val etShare = dialog.findViewById<EditText>(R.id.etSmbShare)
         val etName = dialog.findViewById<EditText>(R.id.etSmbName)
@@ -1094,8 +1099,10 @@ class MainActivity : AppCompatActivity() {
         val cbGuest = dialog.findViewById<CheckBox>(R.id.cbSmbGuest)
         val btnScan = dialog.findViewById<Button>(R.id.btnScanLan)
         val btnConnect = dialog.findViewById<Button>(R.id.btnConnect)
+        val btnDeleteConnection = dialog.findViewById<Button>(R.id.btnDeleteConnection)
 
         if (existingConfig != null) {
+            tvTitle?.text = "Editar conexión Samba (SMB)"
             etName.setText(existingConfig.name)
             etHost.setText(existingConfig.host)
             etShare.setText(existingConfig.share)
@@ -1104,6 +1111,18 @@ class MainActivity : AppCompatActivity() {
             etPass.setText(existingConfig.password)
             cbGuest.isChecked = existingConfig.isGuest
             btnConnect.text = "Guardar"
+            btnDeleteConnection?.visibility = View.VISIBLE
+            btnDeleteConnection?.setOnClickListener {
+                dialog.dismiss()
+                val displayName = existingConfig.name.ifBlank {
+                    if (existingConfig.user.isNotBlank()) existingConfig.user.lowercase() else existingConfig.host
+                }
+                deleteSavedConnection("SMB", existingConfig.id, displayName)
+            }
+        } else {
+            tvTitle?.text = "Conectar a Samba (SMB)"
+            btnConnect.text = "Conectar"
+            btnDeleteConnection?.visibility = View.GONE
         }
 
         cbGuest.setOnCheckedChangeListener { _, isChecked ->

@@ -8,7 +8,7 @@
     android:gravity="center_vertical"
     android:background="?attr/selectableItemBackground"
     android:paddingStart="16dp"
-    android:paddingEnd="12dp"
+    android:paddingEnd="16dp"
     android:paddingTop="12dp"
     android:paddingBottom="12dp">
 
@@ -48,24 +48,5 @@
             android:ellipsize="end"
             tools:text="192.168.1.100/Compartido" />
     </LinearLayout>
-
-    <ImageButton
-        android:id="@+id/btnEdit"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:layout_marginEnd="4dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        app:srcCompat="@drawable/ic_edit"
-        android:visibility="gone"
-        tools:ignore="ContentDescription" />
-
-    <ImageButton
-        android:id="@+id/btnDelete"
-        android:layout_width="32dp"
-        android:layout_height="32dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        app:srcCompat="@drawable/ic_delete"
-        android:visibility="gone"
-        tools:ignore="ContentDescription" />
 
 </LinearLayout>
