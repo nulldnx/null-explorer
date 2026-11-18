@@ -9,7 +9,7 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Comprimir archivo(s)"
+        android:text="Compress file(s)"
         android:textSize="18sp"
         android:textStyle="bold"
         android:textColor="@color/light_text_primary" />
@@ -19,7 +19,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:hint="Nombre del archivo comprimido"
+        android:hint="Compressed file name"
         android:textColor="@color/light_text_primary"
         android:textColorHint="@color/light_text_secondary"
         android:singleLine="true" />
@@ -28,7 +28,7 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="Formato de compresión"
+        android:text="Compression format"
         android:textSize="13sp"
         android:textColor="@color/light_text_secondary" />
 
@@ -50,14 +50,14 @@
             android:id="@+id/rbTarGz"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="TAR con GZIP (.tar.gz)"
+            android:text="TAR with GZIP (.tar.gz)"
             android:textColor="@color/light_text_primary" />
 
         <RadioButton
             android:id="@+id/rbTar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="TAR estándar (.tar)"
+            android:text="Standard TAR (.tar)"
             android:textColor="@color/light_text_primary" />
     </RadioGroup>
 

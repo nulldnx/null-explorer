@@ -50,12 +50,12 @@ class FtpServer(
                     } catch (e: SocketException) {
                         break
                     } catch (e: Exception) {
-                        logE("Error aceptando cliente FTP", e)
+                        logE("Error accepting FTP client", e)
                     }
                 }
             }
         } catch (e: Exception) {
-            logE("Error al iniciar servidor FTP", e)
+            logE("Error starting FTP server", e)
             isRunning = false
             throw e
         }

@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity() {
                 requestDriveToken(accountName)
             }
         } else {
-            Toast.makeText(this, "Autorización de Google Drive cancelada", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Google Drive authorization cancelled", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -245,7 +245,7 @@ class MainActivity : AppCompatActivity() {
             TransferManager.clipboard = ClipboardState(selected, currentBackend, isCut = false)
             adapter.clearSelection()
             updatePasteBar()
-            Toast.makeText(this, "${selected.size} copiado(s)", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "${selected.size} copied", Toast.LENGTH_SHORT).show()
         }
 
         binding.btnActionDelete.setOnClickListener {
@@ -407,12 +407,12 @@ class MainActivity : AppCompatActivity() {
                 val msg = e.message ?: ""
                 val errorMsg = when {
                     msg.contains("STATUS_BAD_NETWORK_NAME", ignoreCase = true) ->
-                        "El recurso compartido no existe en el servidor Samba."
+                        "The shared resource does not exist on the Samba server."
                     msg.contains("STATUS_LOGON_FAILURE", ignoreCase = true) ->
-                        "Error de usuario o contraseña en Samba."
+                        "Invalid username or password on Samba."
                     msg.contains("STATUS_ACCESS_DENIED", ignoreCase = true) ->
-                        "Acceso denegado al recurso Samba."
-                    else -> "Error al listar: ${e.localizedMessage ?: e.message}"
+                        "Access denied to Samba resource."
+                    else -> "Error listing files: ${e.localizedMessage ?: e.message}"
                 }
                 Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
                 binding.tvEmpty.text = errorMsg
@@ -478,9 +478,9 @@ class MainActivity : AppCompatActivity() {
                     setDataAndType(uri, mime)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(intent, "Abrir con"))
+                startActivity(Intent.createChooser(intent, "Open with"))
             } catch (e: Exception) {
-                Toast.makeText(this, "No se puede abrir el archivo: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Cannot open file: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         } else {
             // Download remote file to cache and open
@@ -509,12 +509,12 @@ class MainActivity : AppCompatActivity() {
             }
             startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(this, "Error al iniciar instalador: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Error launching installer: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
     private fun downloadAndOpenFile(item: StorageItem) {
-        val progressDialog = showProgressDialog("Descargando...", item.name)
+        val progressDialog = showProgressDialog("Downloading...", item.name)
         lifecycleScope.launch {
             val cacheFile = File(cacheDir, item.name)
             val inStream = currentBackend.openInputStream(item.path)
@@ -534,11 +534,11 @@ class MainActivity : AppCompatActivity() {
                         setDataAndType(uri, mime)
                         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    startActivity(Intent.createChooser(intent, "Abrir con"))
+                    startActivity(Intent.createChooser(intent, "Open with"))
                 }
             } else {
                 progressDialog.dismiss()
-                Toast.makeText(this@MainActivity, "Error al descargar archivo", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Error downloading file", Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -551,7 +551,7 @@ class MainActivity : AppCompatActivity() {
         if (selectedCount > 0) {
             binding.topBar.visibility = View.GONE
             binding.actionModeBar.visibility = View.VISIBLE
-            binding.tvSelectedCount.text = "$selectedCount seleccionado(s)"
+            binding.tvSelectedCount.text = "$selectedCount selected"
         } else {
             binding.actionModeBar.visibility = View.GONE
             binding.topBar.visibility = View.VISIBLE
@@ -562,7 +562,7 @@ class MainActivity : AppCompatActivity() {
         val state = TransferManager.clipboard
         if (state != null && state.items.isNotEmpty()) {
             binding.layoutPaste.visibility = View.VISIBLE
-            val action = if (state.isCut) "Mover aquí" else "Pegar aquí"
+            val action = if (state.isCut) "Move here" else "Paste here"
             binding.btnPaste.text = "$action (${state.items.size})"
         } else {
             binding.layoutPaste.visibility = View.GONE
@@ -570,7 +570,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun executePaste() {
-        val dialog = showProgressDialog("Transfiriendo...", "Preparando...")
+        val dialog = showProgressDialog("Transferring...", "Preparing...")
         lifecycleScope.launch {
             val ok = TransferManager.executePaste(
                 targetBackend = currentBackend,
@@ -584,9 +584,9 @@ class MainActivity : AppCompatActivity() {
             dialog.dismiss()
             updatePasteBar()
             if (ok) {
-                Toast.makeText(this@MainActivity, "Completado con éxito", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Successfully completed", Toast.LENGTH_SHORT).show()
             } else {
-                Toast.makeText(this@MainActivity, "Transferencia finalizada con advertencias", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Transfer completed with warnings", Toast.LENGTH_SHORT).show()
             }
             loadDirectory(currentPath)
         }
@@ -596,13 +596,13 @@ class MainActivity : AppCompatActivity() {
         val popup = PopupMenu(this, anchor)
         val selected = adapter.selectedItems.toList()
 
-        popup.menu.add(0, 1, 0, "Cortar")
-        popup.menu.add(0, 2, 0, "Comprimir")
+        popup.menu.add(0, 1, 0, "Cut")
+        popup.menu.add(0, 2, 0, "Compress")
         if (selected.size == 1) {
             popup.menu.add(0, 3, 0, R.string.action_rename)
             val ext = selected.first().extension
             if (ext == "zip" || ext == "tar" || ext == "gz" || ext == "tgz") {
-                popup.menu.add(0, 4, 0, "Extraer aquí")
+                popup.menu.add(0, 4, 0, "Extract here")
             }
         }
         popup.menu.add(0, 5, 0, R.string.action_share)
@@ -613,7 +613,7 @@ class MainActivity : AppCompatActivity() {
                     TransferManager.clipboard = ClipboardState(selected, currentBackend, isCut = true)
                     adapter.clearSelection()
                     updatePasteBar()
-                    Toast.makeText(this, "${selected.size} cortado(s)", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "${selected.size} cut", Toast.LENGTH_SHORT).show()
                 }
                 2 -> showCompressDialog(selected)
                 3 -> showRenameDialog(selected.first())
@@ -638,7 +638,7 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             if (uris.isEmpty()) {
-                Toast.makeText(this, "Solo se pueden compartir archivos locales descargados", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Only local downloaded files can be shared", Toast.LENGTH_SHORT).show()
                 return
             }
             if (uris.size == 1) {
@@ -647,17 +647,17 @@ class MainActivity : AppCompatActivity() {
                     putExtra(Intent.EXTRA_STREAM, uris.first())
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(intent, "Compartir archivo"))
+                startActivity(Intent.createChooser(intent, "Share file"))
             } else {
                 val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
                     type = "*/*"
                     putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(intent, "Compartir archivos"))
+                startActivity(Intent.createChooser(intent, "Share files"))
             }
         } catch (e: Exception) {
-            Toast.makeText(this, "Error al compartir: ${e.message}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Error sharing: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -693,7 +693,7 @@ class MainActivity : AppCompatActivity() {
                     if (ok) {
                         loadDirectory(currentPath)
                     } else {
-                        Toast.makeText(this@MainActivity, "No se pudo crear la carpeta", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Could not create folder", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -724,7 +724,7 @@ class MainActivity : AppCompatActivity() {
                     if (ok) {
                         loadDirectory(currentPath)
                     } else {
-                        Toast.makeText(this@MainActivity, "No se pudo renombrar", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(this@MainActivity, "Could not rename", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -736,9 +736,9 @@ class MainActivity : AppCompatActivity() {
         val selected = adapter.selectedItems.toList()
         AlertDialog.Builder(this)
             .setTitle(R.string.action_delete)
-            .setMessage("¿Deseas eliminar definitivamente ${selected.size} elemento(s)?")
+            .setMessage("Do you want to permanently delete ${selected.size} item(s)?")
             .setPositiveButton(R.string.action_delete) { _, _ ->
-                val progress = showProgressDialog("Eliminando...", "Borrando archivos...")
+                val progress = showProgressDialog("Deleting...", "Deleting files...")
                 lifecycleScope.launch {
                     var failedCount = 0
                     selected.forEach { item ->
@@ -753,8 +753,8 @@ class MainActivity : AppCompatActivity() {
                     if (failedCount > 0) {
                         Toast.makeText(
                             this@MainActivity,
-                            if (failedCount == selected.size) "No se pudo eliminar el archivo o carpeta"
-                            else "No se pudieron eliminar $failedCount de ${selected.size} elementos",
+                            if (failedCount == selected.size) "Could not delete file or folder"
+                            else "Could not delete $failedCount of ${selected.size} items",
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -767,7 +767,7 @@ class MainActivity : AppCompatActivity() {
     private fun showArchiveDialog(item: StorageItem) {
         AlertDialog.Builder(this)
             .setTitle(item.name)
-            .setItems(arrayOf("Extraer aquí", "Abrir con aplicación externa")) { _, which ->
+            .setItems(arrayOf("Extract here", "Open with external app")) { _, which ->
                 if (which == 0) {
                     extractArchive(item)
                 } else {
@@ -779,7 +779,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun extractArchive(item: StorageItem) {
         if (currentBackend.type != StorageBackendType.LOCAL) {
-            Toast.makeText(this, "Para extraer archivos remotos, descárgalos a local primero.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "To extract remote files, download them locally first.", Toast.LENGTH_LONG).show()
             return
         }
         val file = File(item.path)
@@ -787,7 +787,7 @@ class MainActivity : AppCompatActivity() {
         val isGzip = file.name.endsWith(".tar.gz", ignoreCase = true) || file.name.endsWith(".tgz", ignoreCase = true)
         val isTar = file.name.endsWith(".tar", ignoreCase = true) || isGzip
 
-        val progress = showProgressDialog("Extrayendo...", item.name)
+        val progress = showProgressDialog("Extracting...", item.name)
         lifecycleScope.launch {
             val ok = if (isTar) {
                 ArchiveManager.extractTar(file, targetDir, isGzip) { cur, _ ->
@@ -804,17 +804,17 @@ class MainActivity : AppCompatActivity() {
             }
             progress.dismiss()
             if (ok) {
-                Toast.makeText(this@MainActivity, "Extracción completada en ${targetDir.name}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Extraction completed in ${targetDir.name}", Toast.LENGTH_SHORT).show()
                 loadDirectory(currentPath)
             } else {
-                Toast.makeText(this@MainActivity, "Error al extraer archivo", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "Error extracting file", Toast.LENGTH_SHORT).show()
             }
         }
     }
 
     private fun showCompressDialog(items: List<StorageItem>) {
         if (currentBackend.type != StorageBackendType.LOCAL) {
-            Toast.makeText(this, "La compresión directa sólo está disponible para almacenamiento local.", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Direct compression is only available for local storage.", Toast.LENGTH_LONG).show()
             return
         }
         val dialog = Dialog(this)
@@ -822,7 +822,7 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         val et = dialog.findViewById<EditText>(R.id.etArchiveName)
-        val defaultName = if (items.size == 1) items.first().name.substringBeforeLast('.') else "archivo_comprimido"
+        val defaultName = if (items.size == 1) items.first().name.substringBeforeLast('.') else "compressed_file"
         et.setText(defaultName)
 
         val rg = dialog.findViewById<RadioGroup>(R.id.rgArchiveFormat)
@@ -846,7 +846,7 @@ class MainActivity : AppCompatActivity() {
             dialog.dismiss()
             adapter.clearSelection()
 
-            val progress = showProgressDialog("Comprimiendo...", targetFile.name)
+            val progress = showProgressDialog("Compressing...", targetFile.name)
             lifecycleScope.launch {
                 val ok = if (isTar) {
                     ArchiveManager.createTar(sourceFiles, targetFile, isGzip) { cur, _ ->
@@ -863,10 +863,10 @@ class MainActivity : AppCompatActivity() {
                 }
                 progress.dismiss()
                 if (ok) {
-                    Toast.makeText(this@MainActivity, "Comprimido con éxito: ${targetFile.name}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Compressed successfully: ${targetFile.name}", Toast.LENGTH_SHORT).show()
                     loadDirectory(currentPath)
                 } else {
-                    Toast.makeText(this@MainActivity, "Error al comprimir", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Error compressing", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1046,15 +1046,15 @@ class MainActivity : AppCompatActivity() {
         AppCompatDelegate.setDefaultNightMode(
             if (newMode) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
         )
-        val msg = if (newMode) "Modo oscuro activado" else "Modo claro activado"
+        val msg = if (newMode) "Dark mode enabled" else "Light mode enabled"
         Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
     private fun deleteSavedConnection(type: String, id: String, name: String) {
         AlertDialog.Builder(this)
-            .setTitle("Eliminar conexión")
-            .setMessage("¿Deseas eliminar la conexión '$name'?")
-            .setPositiveButton("Eliminar") { _, _ ->
+            .setTitle("Delete connection")
+            .setMessage("Do you want to delete connection '$name'?")
+            .setPositiveButton("Delete") { _, _ ->
                 when (type) {
                     "SMB" -> connectionRepo.deleteSmbConnection(id)
                     "FTP" -> connectionRepo.deleteFtpConnection(id)
@@ -1204,18 +1204,18 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnScan.setOnClickListener {
-            val progress = showProgressDialog("Escaneando red local...", "Buscando servidores Samba...")
+            val progress = showProgressDialog("Scanning local network...", "Searching Samba servers...")
             lifecycleScope.launch {
                 val hosts = SmbScanner.scanLocalNetwork()
                 progress.dismiss()
                 if (hosts.isEmpty()) {
-                    Toast.makeText(this@MainActivity, "No se encontraron servidores Samba activos en la red local", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "No active Samba servers found on local network", Toast.LENGTH_SHORT).show()
                 } else {
                     val names = hosts.map { host ->
                         if (host.hostname != host.ip) "${host.hostname} (${host.ip})" else host.ip
                     }.toTypedArray()
                     AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Servidores encontrados")
+                        .setTitle("Discovered servers")
                         .setItems(names) { _, which ->
                             val selected = hosts[which]
                             etHost.setText(selected.ip)
@@ -1231,7 +1231,7 @@ class MainActivity : AppCompatActivity() {
             var host = etHost.text.toString().trim()
             var share = etShare.text.toString().trim()
             if (host.isEmpty()) {
-                etHost.error = "Ingresa la dirección o IP del servidor"
+                etHost.error = "Enter server host or IP"
                 return@setOnClickListener
             }
             if (share.isEmpty() && host.contains('/')) {
@@ -1244,7 +1244,7 @@ class MainActivity : AppCompatActivity() {
                 share = parts[1]
             }
             if (share.isEmpty()) {
-                etShare.error = "Ingresa el nombre del recurso compartido (ej. back, storage)"
+                etShare.error = "Enter shared resource name (e.g. back, storage)"
                 return@setOnClickListener
             }
             val defaultName = when {
@@ -1263,7 +1263,7 @@ class MainActivity : AppCompatActivity() {
                 isGuest = cbGuest.isChecked
             )
 
-            val progress = showProgressDialog("Verificando conexión...", "Conectando al servidor Samba...")
+            val progress = showProgressDialog("Checking connection...", "Connecting to Samba server...")
             lifecycleScope.launch {
                 try {
                     val backend = SmbStorageBackend(config)
@@ -1278,18 +1278,18 @@ class MainActivity : AppCompatActivity() {
                     val msg = e.message ?: ""
                     when {
                         msg.contains("STATUS_BAD_NETWORK_NAME", ignoreCase = true) -> {
-                            etShare.error = "Recurso no encontrado. En tu PC se llama 'back' o 'storage'"
-                            Toast.makeText(this@MainActivity, "El recurso compartido '$share' no existe en el servidor", Toast.LENGTH_LONG).show()
+                            etShare.error = "Resource not found. On your PC it is named 'back' or 'storage'"
+                            Toast.makeText(this@MainActivity, "Shared resource '$share' does not exist on server", Toast.LENGTH_LONG).show()
                         }
                         msg.contains("STATUS_LOGON_FAILURE", ignoreCase = true) -> {
-                            etPass.error = "Usuario o contraseña incorrectos"
-                            Toast.makeText(this@MainActivity, "Error de autenticación. Verifica usuario y contraseña (invitado deshabilitado)", Toast.LENGTH_LONG).show()
+                            etPass.error = "Incorrect username or password"
+                            Toast.makeText(this@MainActivity, "Authentication failed. Check username and password (guest disabled)", Toast.LENGTH_LONG).show()
                         }
                         msg.contains("STATUS_ACCESS_DENIED", ignoreCase = true) -> {
-                            Toast.makeText(this@MainActivity, "Acceso denegado a '$share' con ese usuario", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "Access denied to '$share' with this user", Toast.LENGTH_LONG).show()
                         }
                         else -> {
-                            Toast.makeText(this@MainActivity, "Error al conectar: ${e.localizedMessage ?: e.message}", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@MainActivity, "Connection error: ${e.localizedMessage ?: e.message}", Toast.LENGTH_LONG).show()
                         }
                     }
                 }
@@ -1333,17 +1333,17 @@ class MainActivity : AppCompatActivity() {
                 layoutRunning.visibility = View.VISIBLE
                 layoutStopped.visibility = View.GONE
                 tvUrl.text = state.url
-                tvUser.text = if (state.isAnonymous) "(Anónimo)" else state.user
-                tvPass.text = if (state.isAnonymous) "(Sin clave)" else state.password
-                btnToggle.text = "Detener servicio"
+                tvUser.text = if (state.isAnonymous) "(Anonymous)" else state.user
+                tvPass.text = if (state.isAnonymous) "(No password)" else state.password
+                btnToggle.text = "Stop service"
                 statusDot.setBackgroundResource(R.drawable.bg_status_dot_active)
             } else {
                 layoutRunning.visibility = View.GONE
                 layoutStopped.visibility = View.VISIBLE
                 val ip = FtpServer.getLocalIpAddress()
-                tvWifi.text = if (ip != null) "IP local detectada: $ip (Puerto: 2121)"
-                              else "No conectado a Wi-Fi (activa Wi-Fi o zona portátil)"
-                btnToggle.text = "Iniciar servicio"
+                tvWifi.text = if (ip != null) "Local IP detected: $ip (Port: 2121)"
+                              else "Not connected to Wi-Fi (enable Wi-Fi or portable hotspot)"
+                btnToggle.text = "Start service"
                 statusDot.setBackgroundResource(R.drawable.bg_status_dot_inactive)
             }
         }
@@ -1353,7 +1353,7 @@ class MainActivity : AppCompatActivity() {
         btnCopy.setOnClickListener {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(ClipData.newPlainText("FTP URL", tvUrl.text.toString()))
-            Toast.makeText(this, "Dirección copiada: ${tvUrl.text}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Address copied: ${tvUrl.text}", Toast.LENGTH_SHORT).show()
         }
 
         btnToggle.setOnClickListener {
@@ -1362,7 +1362,7 @@ class MainActivity : AppCompatActivity() {
             } else {
                 val ip = FtpServer.getLocalIpAddress()
                 if (ip == null) {
-                    Toast.makeText(this, "Por favor conéctate a una red Wi-Fi o activa un Punto de Acceso", Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, "Please connect to a Wi-Fi network or enable Hotspot", Toast.LENGTH_LONG).show()
                     return@setOnClickListener
                 }
                 val isAnon = cbAnonymous.isChecked
@@ -1403,7 +1403,7 @@ class MainActivity : AppCompatActivity() {
             )
             driveAccountPickerLauncher.launch(intent)
         } catch (e: Exception) {
-            Toast.makeText(this, "No se pudo abrir el selector de cuentas de Google", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Could not open Google account picker", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1428,7 +1428,7 @@ class MainActivity : AppCompatActivity() {
                     loadSavedConnectionsInDrawer()
                     switchBackend(DriveStorageBackend(config, this@MainActivity))
                     val username = accountName.substringBefore('@').lowercase().ifBlank { accountName }
-                    Toast.makeText(this@MainActivity, "Google Drive conectado: $username", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "Google Drive connected: $username", Toast.LENGTH_SHORT).show()
                 }
             } catch (recoverable: UserRecoverableAuthException) {
                 withContext(Dispatchers.Main) {
@@ -1439,7 +1439,7 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     binding.progressBar.visibility = View.GONE
-                    val msg = e.localizedMessage ?: "Error de autenticación"
+                    val msg = e.localizedMessage ?: "Authentication error"
                     Toast.makeText(this@MainActivity, "Google Drive: $msg", Toast.LENGTH_LONG).show()
                 }
             }

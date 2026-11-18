@@ -99,11 +99,11 @@ class FtpServerService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Servidor FTP activo")
+            .setContentTitle("FTP server active")
             .setContentText(url)
             .setSmallIcon(R.drawable.ic_network)
             .setContentIntent(pOpen)
-            .addAction(R.drawable.ic_delete, "Detener", pStop)
+            .addAction(R.drawable.ic_delete, "Stop", pStop)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
@@ -113,10 +113,10 @@ class FtpServerService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Acceso desde red (Servidor FTP)",
+                "Network access (FTP Server)",
                 NotificationManager.IMPORTANCE_LOW
             ).apply {
-                description = "Notificación persistente mientras el servidor FTP está activo"
+                description = "Persistent notification while the FTP server is active"
             }
             val manager = getSystemService(NotificationManager::class.java)
             manager?.createNotificationChannel(channel)

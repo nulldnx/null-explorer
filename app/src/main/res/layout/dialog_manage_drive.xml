@@ -14,7 +14,7 @@
             android:id="@+id/tvDriveDialogTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Gestionar Google Drive"
+            android:text="Manage Google Drive"
             android:textSize="18sp"
             android:textStyle="bold"
             android:textColor="?attr/explorerTextPrimary" />
@@ -26,14 +26,14 @@
             android:layout_marginTop="12dp"
             android:textSize="13sp"
             android:textColor="?attr/explorerTextSecondary"
-            android:text="Cuenta vinculada: user@example.com" />
+            android:text="Linked account: user@example.com" />
 
         <EditText
             android:id="@+id/etDriveName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:hint="Nombre de la conexión (ej. Mi Drive)"
+            android:hint="Connection name (e.g. My Drive)"
             android:textColor="?attr/explorerTextPrimary"
             android:textColorHint="?attr/explorerTextSecondary"
             android:singleLine="true" />
@@ -44,7 +44,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:text="Cambiar cuenta de Google"
+            android:text="Change Google account"
             android:textSize="12sp"
             android:textColor="?attr/explorerAccent" />
 
@@ -60,7 +60,7 @@
                 style="@style/Widget.MaterialComponents.Button.TextButton"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Eliminar"
+                android:text="Delete"
                 android:textColor="#D32F2F" />
 
             <View
@@ -82,7 +82,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Guardar" />
+                android:text="Save" />
         </LinearLayout>
 
     </LinearLayout>

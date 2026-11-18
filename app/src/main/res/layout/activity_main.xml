@@ -181,7 +181,7 @@
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:background="@null"
-                    android:hint="Buscar archivos..."
+                    android:hint="Search files..."
                     android:textColor="?attr/explorerTextPrimary"
                     android:textColorHint="?attr/explorerTextSecondary"
                     android:textSize="14sp"
@@ -264,7 +264,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
                 android:gravity="center"
-                android:text="Pegar aquí"
+                android:text="@string/action_paste"
                 android:textColor="?attr/explorerAccent"
                 android:textSize="14sp"
                 android:fontFamily="sans-serif-medium"
@@ -502,7 +502,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Acceso desde red"
+                            android:text="Network Access"
                             android:textSize="14sp"
                             android:textColor="?attr/explorerTextPrimary"
                             android:fontFamily="sans-serif-medium" />
@@ -511,7 +511,7 @@
                             android:id="@+id/tvNetworkServerStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="FTP • Detenido"
+                            android:text="FTP • Stopped"
                             android:textSize="12sp"
                             android:textColor="?attr/explorerTextSecondary" />
                     </LinearLayout>

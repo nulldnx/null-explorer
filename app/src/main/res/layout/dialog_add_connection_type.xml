@@ -52,7 +52,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Conectar a PC Windows, NAS o Linux Samba"
+                android:text="Connect to Windows PC, NAS, or Linux Samba"
                 android:textColor="@color/light_text_secondary"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
@@ -88,7 +88,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Servidor FTP"
+                android:text="FTP Server"
                 android:textColor="@color/light_text_primary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -96,7 +96,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Conectar a servidor FTP local o remoto"
+                android:text="Connect to local or remote FTP server"
                 android:textColor="@color/light_text_secondary"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />
@@ -140,7 +140,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Acceder a archivos en tu nube de Google Drive"
+                android:text="Access files in your Google Drive cloud"
                 android:textColor="@color/light_text_secondary"
                 android:textSize="12sp"
                 android:layout_marginTop="2dp" />

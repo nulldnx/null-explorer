@@ -1,40 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Explorer</string>
-    <string name="storage_internal">Almacenamiento interno</string>
-    <string name="storage_sd">Tarjeta SD</string>
-    <string name="section_storage">ALMACENAMIENTO</string>
-    <string name="section_network">RED Y NUBE</string>
-    <string name="action_add_connection">+ Conectar red / nube</string>
+    <string name="storage_internal">Internal Storage</string>
+    <string name="storage_sd">SD Card</string>
+    <string name="section_storage">STORAGE</string>
+    <string name="section_network">NETWORK AND CLOUD</string>
+    <string name="action_add_connection">+ Connect network / cloud</string>
 
     <!-- Menu -->
-    <string name="menu_new_folder">Nueva carpeta</string>
-    <string name="menu_select_all">Seleccionar todo</string>
-    <string name="menu_show_hidden">Mostrar elementos ocultos</string>
-    <string name="menu_hide_hidden">Ocultar elementos ocultos</string>
+    <string name="menu_new_folder">New folder</string>
+    <string name="menu_select_all">Select all</string>
+    <string name="menu_show_hidden">Show hidden items</string>
+    <string name="menu_hide_hidden">Hide hidden items</string>
 
     <!-- Actions -->
-    <string name="action_copy">Copiar</string>
-    <string name="action_cut">Cortar</string>
-    <string name="action_paste">Pegar aquí</string>
-    <string name="action_delete">Eliminar</string>
-    <string name="action_rename">Renombrar</string>
-    <string name="action_share">Compartir</string>
-    <string name="action_compress">Comprimir</string>
-    <string name="action_extract">Extraer</string>
-    <string name="action_cancel">Cancelar</string>
+    <string name="action_copy">Copy</string>
+    <string name="action_cut">Cut</string>
+    <string name="action_paste">Paste here</string>
+    <string name="action_delete">Delete</string>
+    <string name="action_rename">Rename</string>
+    <string name="action_share">Share</string>
+    <string name="action_compress">Compress</string>
+    <string name="action_extract">Extract</string>
+    <string name="action_cancel">Cancel</string>
 
     <!-- Hidden Files Toast -->
-    <string name="hidden_files_shown">Elementos ocultos: visibles</string>
-    <string name="hidden_files_hidden">Elementos ocultos: ocultados</string>
+    <string name="hidden_files_shown">Hidden items: visible</string>
+    <string name="hidden_files_hidden">Hidden items: hidden</string>
 
     <!-- APK Installation -->
-    <string name="install_apk_permission_prompt">Permite a Explorer instalar aplicaciones desconocidas</string>
+    <string name="install_apk_permission_prompt">Allow Explorer to install unknown apps</string>
 
     <!-- Empty State -->
-    <string name="empty_folder">Esta carpeta está vacía</string>
+    <string name="empty_folder">This folder is empty</string>
 
     <!-- Permissions -->
-    <string name="permission_required">Se requiere permiso de acceso a archivos para explorar el almacenamiento.</string>
-    <string name="grant_permission">Conceder permiso</string>
+    <string name="permission_required">File access permission is required to explore storage.</string>
+    <string name="grant_permission">Grant permission</string>
 </resources>

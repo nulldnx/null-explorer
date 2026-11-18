@@ -19,7 +19,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:hint="Nombre de carpeta"
+        android:hint="Folder name"
         android:textColor="@color/light_text_primary"
         android:textColorHint="@color/light_text_secondary"
         android:singleLine="true"
@@ -46,7 +46,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="8dp"
-            android:text="Crear" />
+            android:text="Create" />
     </LinearLayout>
 
 </LinearLayout>

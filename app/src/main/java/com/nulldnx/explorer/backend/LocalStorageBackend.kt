@@ -15,7 +15,7 @@ import java.io.OutputStream
 class LocalStorageBackend(
     private val context: Context,
     override val rootPath: String = Environment.getExternalStorageDirectory().absolutePath,
-    override val rootDisplayName: String = "Interno"
+    override val rootDisplayName: String = "Internal"
 ) : StorageBackend {
 
     override val type: StorageBackendType = StorageBackendType.LOCAL
