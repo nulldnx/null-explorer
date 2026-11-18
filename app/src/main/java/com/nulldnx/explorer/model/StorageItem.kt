@@ -18,7 +18,8 @@ data class StorageItem(
     val lastModified: Long,
     val isDirectory: Boolean,
     val mimeType: String = "",
-    val backendType: StorageBackendType = StorageBackendType.LOCAL
+    val backendType: StorageBackendType = StorageBackendType.LOCAL,
+    val extra: String = ""
 ) {
     val isHidden: Boolean
         get() = name.startsWith(".")

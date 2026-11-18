@@ -98,7 +98,7 @@ class DriveStorageBackend(
         try {
             val query = "'$folderId' in parents and trashed = false"
             val encodedQuery = URLEncoder.encode(query, "UTF-8")
-            val url = URL("https://www.googleapis.com/drive/v3/files?q=$encodedQuery&fields=files(id,name,mimeType,size,modifiedTime)&pageSize=1000")
+            val url = URL("https://www.googleapis.com/drive/v3/files?q=$encodedQuery&fields=files(id,name,mimeType,size,modifiedTime,thumbnailLink)&pageSize=1000")
 
             var conn = openConnection(url, "GET")
             if (conn.responseCode == 401) {
@@ -128,6 +128,7 @@ class DriveStorageBackend(
                 val size = obj.optLong("size", 0L)
                 val modTimeStr = obj.optString("modifiedTime")
                 val modTime = try { dateFormat.parse(modTimeStr)?.time ?: 0L } catch (e: Exception) { 0L }
+                val thumbLink = obj.optString("thumbnailLink", "")
 
                 if (isDir) {
                     parentMap[id] = folderId
@@ -142,7 +143,8 @@ class DriveStorageBackend(
                         lastModified = modTime,
                         isDirectory = isDir,
                         mimeType = mime,
-                        backendType = StorageBackendType.DRIVE
+                        backendType = StorageBackendType.DRIVE,
+                        extra = thumbLink
                     )
                 )
             }
@@ -251,6 +253,20 @@ class DriveStorageBackend(
             if (conn.responseCode == 200) conn.inputStream else null
         } catch (e: Exception) {
             e.printStackTrace()
+            null
+        }
+    }
+
+    suspend fun openThumbnailStream(thumbnailUrl: String): InputStream? = withContext(Dispatchers.IO) {
+        try {
+            val url = URL(thumbnailUrl)
+            var conn = openConnection(url, "GET")
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "GET")
+            }
+            if (conn.responseCode == 200) conn.inputStream else null
+        } catch (e: Exception) {
             null
         }
     }

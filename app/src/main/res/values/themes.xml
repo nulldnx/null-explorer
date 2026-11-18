@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.Explorer" parent="Theme.MaterialComponents.Light.NoActionBar">
+    <style name="Theme.Explorer" parent="Theme.MaterialComponents.DayNight.NoActionBar">
         <item name="colorPrimary">@color/accent_blue</item>
         <item name="colorSecondary">@color/accent_blue</item>
 

@@ -12,7 +12,8 @@ class DriveConnectionConfigTest {
             id = "drive-12345",
             accountEmail = "user@example.com",
             accessToken = "ya29.sample_oauth_token_xyz",
-            refreshToken = "refresh_token_abc"
+            refreshToken = "refresh_token_abc",
+            name = "Mi Drive Personal"
         )
 
         val jsonString = original.toJson()
@@ -22,6 +23,7 @@ class DriveConnectionConfigTest {
         assertEquals(original.accountEmail, parsed.accountEmail)
         assertEquals(original.accessToken, parsed.accessToken)
         assertEquals(original.refreshToken, parsed.refreshToken)
+        assertEquals(original.name, parsed.name)
     }
 
     @Test
@@ -39,5 +41,6 @@ class DriveConnectionConfigTest {
         assertEquals("test@gmail.com", parsed.accountEmail)
         assertEquals("token_only", parsed.accessToken)
         assertEquals("", parsed.refreshToken)
+        assertEquals("", parsed.name)
     }
 }

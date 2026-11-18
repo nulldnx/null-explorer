@@ -9,6 +9,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -39,6 +40,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -146,10 +148,23 @@ class MainActivity : AppCompatActivity() {
 
         binding.rvFiles.layoutManager = GridLayoutManager(this, 2)
         binding.rvFiles.adapter = adapter
+        adapter.currentBackend = currentBackend
 
         // Drawer Button
         binding.btnDrawer.setOnClickListener {
             binding.drawerLayout.openDrawer(GravityCompat.START)
+        }
+
+        // Drawer Header Double-Tap to Toggle Dark/Light Mode
+        var lastHeaderClickTime = 0L
+        binding.layoutDrawerHeader.setOnClickListener {
+            val now = System.currentTimeMillis()
+            if (now - lastHeaderClickTime < 350) {
+                lastHeaderClickTime = 0L
+                toggleDarkMode()
+            } else {
+                lastHeaderClickTime = now
+            }
         }
 
         // Header Click (Navigate up) and Long Click (Toggle Hidden Files)
@@ -964,18 +979,75 @@ class MainActivity : AppCompatActivity() {
             val itemView = ItemDrawerConnectionBinding.inflate(LayoutInflater.from(this), binding.layoutSavedConnections, false)
             itemView.ivIcon.setImageResource(R.drawable.ic_cloud)
             val username = config.accountEmail.substringBefore('@').lowercase().ifBlank { "drive" }
-            itemView.tvTitle.text = username
+            val displayName = if (config.name.isNotBlank()) config.name else username
+            itemView.tvTitle.text = displayName
             itemView.tvSubtitle.text = "Google Drive"
 
             itemView.root.setOnClickListener {
                 switchBackend(DriveStorageBackend(config, this@MainActivity))
             }
             itemView.root.setOnLongClickListener {
-                deleteSavedConnection("Drive", config.id, username)
+                showManageDriveDialog(config)
                 true
             }
             binding.layoutSavedConnections.addView(itemView.root)
         }
+    }
+
+    private fun showManageDriveDialog(config: DriveConnectionConfig) {
+        val dialog = Dialog(this)
+        dialog.setContentView(R.layout.dialog_manage_drive)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val username = config.accountEmail.substringBefore('@').lowercase().ifBlank { "drive" }
+        val displayName = if (config.name.isNotBlank()) config.name else username
+
+        val tvAccount = dialog.findViewById<TextView>(R.id.tvDriveAccount)
+        val etName = dialog.findViewById<EditText>(R.id.etDriveName)
+        val btnChangeAccount = dialog.findViewById<Button>(R.id.btnDriveChangeAccount)
+        val btnDelete = dialog.findViewById<Button>(R.id.btnDeleteConnection)
+        val btnCancel = dialog.findViewById<Button>(R.id.btnCancel)
+        val btnSave = dialog.findViewById<Button>(R.id.btnSave)
+
+        tvAccount?.text = "Cuenta vinculada: ${config.accountEmail}"
+        etName?.setText(displayName)
+
+        btnChangeAccount?.setOnClickListener {
+            dialog.dismiss()
+            startDriveAccountPicker()
+        }
+
+        btnDelete?.setOnClickListener {
+            dialog.dismiss()
+            deleteSavedConnection("Drive", config.id, displayName)
+        }
+
+        btnCancel?.setOnClickListener { dialog.dismiss() }
+
+        btnSave?.setOnClickListener {
+            val newName = etName?.text?.toString()?.trim() ?: ""
+            val updated = config.copy(name = newName)
+            connectionRepo.saveDriveConnection(updated)
+            dialog.dismiss()
+            loadSavedConnectionsInDrawer()
+            if (currentBackend is DriveStorageBackend) {
+                switchBackend(DriveStorageBackend(updated, this@MainActivity))
+            }
+        }
+
+        showAndConfigureDialog(dialog)
+    }
+
+    private fun toggleDarkMode() {
+        val prefs = getSharedPreferences("explorer_prefs", Context.MODE_PRIVATE)
+        val isCurrentlyDark = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val newMode = !isCurrentlyDark
+        prefs.edit().putBoolean("dark_mode", newMode).apply()
+        AppCompatDelegate.setDefaultNightMode(
+            if (newMode) AppCompatDelegate.MODE_NIGHT_YES else AppCompatDelegate.MODE_NIGHT_NO
+        )
+        val msg = if (newMode) "Modo oscuro activado" else "Modo claro activado"
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
     private fun deleteSavedConnection(type: String, id: String, name: String) {
@@ -998,6 +1070,7 @@ class MainActivity : AppCompatActivity() {
         lifecycleScope.launch {
             currentBackend.disconnect()
             currentBackend = newBackend
+            adapter.currentBackend = newBackend
             currentPath = newBackend.rootPath
             binding.drawerLayout.closeDrawer(GravityCompat.START)
             loadDirectory(currentPath)

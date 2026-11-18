@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dynamic Icon & Dialog Colors for Dark Theme -->
+    <color name="icon_primary">#FFFFFF</color>
+    <color name="dialog_card_bg">#1E1E1E</color>
+    <color name="dialog_card_border">#2C2C2E</color>
+</resources>

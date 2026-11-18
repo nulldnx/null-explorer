@@ -24,6 +24,7 @@ class FileGridAdapter(
     val selectedItems = mutableSetOf<StorageItem>()
     var isSelectionMode: Boolean = false
         private set
+    var currentBackend: com.nulldnx.explorer.backend.StorageBackend? = null
 
     fun setSelectionMode(enabled: Boolean) {
         if (isSelectionMode != enabled) {
@@ -117,13 +118,13 @@ class FileGridAdapter(
                 val date = item.formattedDate()
                 binding.tvDetails.text = if (size.isNotEmpty() && date.isNotEmpty()) "$size • $date" else size
 
-                if (item.backendType == StorageBackendType.LOCAL && ThumbnailLoader.isThumbnailSupported(item)) {
+                if (ThumbnailLoader.isThumbnailSupported(item)) {
                     val cached = ThumbnailLoader.getCachedThumbnail(item)
                     if (cached != null) {
                         applyThumbnail(cached, item)
                     } else {
                         val currentPath = item.path
-                        loadJob = ThumbnailLoader.loadThumbnailAsync(binding.root.context, item) { bitmap ->
+                        loadJob = ThumbnailLoader.loadThumbnailAsync(binding.root.context, item, currentBackend) { bitmap ->
                             if (item.path == currentPath && bitmap != null) {
                                 applyThumbnail(bitmap, item)
                             }
