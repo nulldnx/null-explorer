@@ -26,6 +26,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.MimeTypeMap
+import com.nulldnx.explorer.cache.RemoteCacheManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -465,26 +466,34 @@ class MainActivity : AppCompatActivity() {
         if (item.backendType == StorageBackendType.LOCAL) {
             val file = File(item.path)
             if (!file.exists()) return
-
-            if (file.extension.equals("apk", ignoreCase = true)) {
-                installApk(file)
-                return
-            }
-
-            try {
-                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-                val mime = getMimeType(file.extension)
-                val intent = Intent(Intent.ACTION_VIEW).apply {
-                    setDataAndType(uri, mime)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                startActivity(Intent.createChooser(intent, "Open with"))
-            } catch (e: Exception) {
-                Toast.makeText(this, "Cannot open file: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
+            launchFileIntent(file)
         } else {
-            // Download remote file to cache and open
-            downloadAndOpenFile(item)
+            val cached = RemoteCacheManager.getCachedFile(this, item)
+            if (cached != null) {
+                Toast.makeText(this, R.string.opening_from_cache, Toast.LENGTH_SHORT).show()
+                launchFileIntent(cached)
+            } else {
+                downloadAndOpenFile(item)
+            }
+        }
+    }
+
+    private fun launchFileIntent(file: File) {
+        if (file.extension.equals("apk", ignoreCase = true)) {
+            installApk(file)
+            return
+        }
+
+        try {
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val mime = getMimeType(file.extension)
+            val intent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, mime)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(intent, "Open with"))
+        } catch (e: Exception) {
+            Toast.makeText(this, "Cannot open file: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -514,31 +523,14 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadAndOpenFile(item: StorageItem) {
-        val progressDialog = showProgressDialog("Downloading...", item.name)
+        val progressDialog = showProgressDialog(getString(R.string.downloading), item.name)
         lifecycleScope.launch {
-            val cacheFile = File(cacheDir, item.name)
-            val inStream = currentBackend.openInputStream(item.path)
-            if (inStream != null) {
-                withContext(Dispatchers.IO) {
-                    FileOutputStream(cacheFile).use { outStream ->
-                        inStream.use { it.copyTo(outStream) }
-                    }
-                }
-                progressDialog.dismiss()
-                if (cacheFile.extension.equals("apk", ignoreCase = true)) {
-                    installApk(cacheFile)
-                } else {
-                    val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", cacheFile)
-                    val mime = getMimeType(cacheFile.extension)
-                    val intent = Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, mime)
-                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    }
-                    startActivity(Intent.createChooser(intent, "Open with"))
-                }
+            val cachedFile = RemoteCacheManager.downloadToCache(this@MainActivity, currentBackend, item)
+            progressDialog.dismiss()
+            if (cachedFile != null) {
+                launchFileIntent(cachedFile)
             } else {
-                progressDialog.dismiss()
-                Toast.makeText(this@MainActivity, "Error downloading file", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, R.string.error_downloading, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -635,10 +627,15 @@ class MainActivity : AppCompatActivity() {
                     if (file.exists() && !file.isDirectory) {
                         uris.add(FileProvider.getUriForFile(this, "$packageName.fileprovider", file))
                     }
+                } else {
+                    val cached = RemoteCacheManager.getCachedFile(this, it)
+                    if (cached != null && cached.exists() && !cached.isDirectory) {
+                        uris.add(FileProvider.getUriForFile(this, "$packageName.fileprovider", cached))
+                    }
                 }
             }
             if (uris.isEmpty()) {
-                Toast.makeText(this, "Only local downloaded files can be shared", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, R.string.no_files_to_share, Toast.LENGTH_SHORT).show()
                 return
             }
             if (uris.size == 1) {
