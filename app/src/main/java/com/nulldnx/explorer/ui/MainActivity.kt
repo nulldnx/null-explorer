@@ -27,6 +27,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.webkit.MimeTypeMap
 import com.nulldnx.explorer.util.NetworkHelper
+import com.nulldnx.explorer.util.IncomingShareHelper
+import com.nulldnx.explorer.util.IncomingSharedItem
 import com.nulldnx.explorer.cache.RemoteCacheManager
 import android.widget.Button
 import android.widget.CheckBox
@@ -93,6 +95,7 @@ class MainActivity : AppCompatActivity() {
     private val prefs by lazy { getSharedPreferences("explorer_prefs", Context.MODE_PRIVATE) }
 
     private var pendingDriveAccount: String? = null
+    private var incomingSharedItems: List<IncomingSharedItem> = emptyList()
 
     private val driveAccountPickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -139,6 +142,13 @@ class MainActivity : AppCompatActivity() {
         setupBackHandler()
 
         checkAndRequestStoragePermissions()
+        handleIncomingShare(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingShare(intent)
     }
 
     private fun setupViews() {
@@ -267,6 +277,16 @@ class MainActivity : AppCompatActivity() {
             TransferManager.clipboard = null
             updatePasteBar()
         }
+
+        // Save Incoming Share Bar
+        binding.btnSaveIncoming.setOnClickListener {
+            executeSaveIncoming()
+        }
+
+        binding.btnCancelSaveIncoming.setOnClickListener {
+            incomingSharedItems = emptyList()
+            updateSaveIncomingBar()
+        }
     }
 
     private fun setupBackHandler() {
@@ -284,6 +304,11 @@ class MainActivity : AppCompatActivity() {
                     binding.searchBar.visibility = View.GONE
                     binding.etSearch.setText("")
                     renderFiles(currentFiles)
+                    return
+                }
+                if (incomingSharedItems.isNotEmpty()) {
+                    incomingSharedItems = emptyList()
+                    updateSaveIncomingBar()
                     return
                 }
                 if (canNavigateUp()) {
@@ -349,6 +374,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
         updatePasteBar()
+        updateSaveIncomingBar()
     }
 
     private fun toggleHiddenFiles() {
@@ -696,6 +722,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updatePasteBar() {
+        if (incomingSharedItems.isNotEmpty()) {
+            binding.layoutPaste.visibility = View.GONE
+            return
+        }
         val state = TransferManager.clipboard
         if (state != null && state.items.isNotEmpty()) {
             binding.layoutPaste.visibility = View.VISIBLE
@@ -703,6 +733,92 @@ class MainActivity : AppCompatActivity() {
             binding.btnPaste.text = "$action (${state.items.size})"
         } else {
             binding.layoutPaste.visibility = View.GONE
+        }
+    }
+
+    private fun updateSaveIncomingBar() {
+        if (incomingSharedItems.isNotEmpty()) {
+            binding.layoutSaveIncoming.visibility = View.VISIBLE
+            binding.layoutPaste.visibility = View.GONE
+            val text = if (incomingSharedItems.size == 1) {
+                getString(R.string.save_here_single, incomingSharedItems.first().name)
+            } else {
+                getString(R.string.save_here_multiple, incomingSharedItems.size)
+            }
+            binding.btnSaveIncoming.text = text
+        } else {
+            binding.layoutSaveIncoming.visibility = View.GONE
+            updatePasteBar()
+        }
+    }
+
+    private fun handleIncomingShare(intent: Intent?) {
+        if (intent == null) return
+        val items = IncomingShareHelper.parseIncomingIntent(this, intent)
+        if (items.isNotEmpty()) {
+            incomingSharedItems = items
+            updateSaveIncomingBar()
+            val msg = if (items.size == 1) {
+                "Select destination folder and tap 'Save here' for ${items.first().name}"
+            } else {
+                "Select destination folder and tap 'Save here' for ${items.size} files"
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun executeSaveIncoming() {
+        if (incomingSharedItems.isEmpty()) return
+
+        when (currentBackend.type) {
+            StorageBackendType.SMB, StorageBackendType.FTP -> {
+                if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this)) {
+                    Toast.makeText(this, "Wi-Fi is turned off. Connect to Wi-Fi to save files.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            }
+            StorageBackendType.DRIVE -> {
+                if (!NetworkHelper.isNetworkAvailable(this)) {
+                    Toast.makeText(this, "No internet connection. Connect to network to save files.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            }
+            else -> {}
+        }
+
+        val itemsToSave = incomingSharedItems
+        val progress = showProgressDialog(getString(R.string.saving_files), "Preparing...")
+
+        lifecycleScope.launch {
+            var successCount = 0
+            itemsToSave.forEachIndexed { index, item ->
+                withContext(Dispatchers.Main) {
+                    progress.findViewById<TextView>(R.id.tvProgressStatus)?.text = "(${index + 1}/${itemsToSave.size}) ${item.name}"
+                }
+                val targetPath = IncomingShareHelper.resolveUniqueTargetPath(currentBackend, currentPath, item.name)
+                val ok = IncomingShareHelper.saveItemToBackend(this@MainActivity, item, currentBackend, targetPath)
+                if (ok) {
+                    successCount++
+                }
+            }
+
+            progress.dismiss()
+            incomingSharedItems = emptyList()
+            updateSaveIncomingBar()
+            loadDirectory(currentPath)
+
+            if (successCount == itemsToSave.size) {
+                val msg = if (itemsToSave.size == 1) {
+                    getString(R.string.file_saved_success)
+                } else {
+                    getString(R.string.files_saved_success, successCount)
+                }
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_SHORT).show()
+            } else if (successCount > 0) {
+                Toast.makeText(this@MainActivity, "Saved $successCount of ${itemsToSave.size} files", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this@MainActivity, R.string.error_saving_files, Toast.LENGTH_SHORT).show()
+            }
         }
     }
 

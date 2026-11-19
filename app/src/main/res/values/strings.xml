@@ -60,4 +60,14 @@
     <!-- Permissions -->
     <string name="permission_required">File access permission is required to explore storage.</string>
     <string name="grant_permission">Grant permission</string>
+
+    <!-- Save to Explorer (Share Intent) -->
+    <string name="save_to_explorer">Save to Explorer</string>
+    <string name="save_here">Save here</string>
+    <string name="save_here_single">Save here: %s</string>
+    <string name="save_here_multiple">Save here (%d files)</string>
+    <string name="saving_files">Saving…</string>
+    <string name="files_saved_success">%d file(s) saved successfully</string>
+    <string name="file_saved_success">Saved successfully</string>
+    <string name="error_saving_files">Error saving file</string>
 </resources>
