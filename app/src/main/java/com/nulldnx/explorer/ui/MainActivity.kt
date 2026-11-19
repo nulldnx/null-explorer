@@ -627,6 +627,17 @@ class MainActivity : AppCompatActivity() {
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
             }
+
+            // Prefer null-music for audio files if installed
+            val audioExts = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav")
+            if (file.extension.lowercase() in audioExts) {
+                val musicIntent = Intent(intent).setPackage("com.nulldnx.music")
+                if (musicIntent.resolveActivity(packageManager) != null) {
+                    startActivity(musicIntent)
+                    return
+                }
+            }
+
             startActivity(Intent.createChooser(intent, "Open with"))
         } catch (e: Exception) {
             Toast.makeText(this, "Cannot open file: ${e.message}", Toast.LENGTH_SHORT).show()
