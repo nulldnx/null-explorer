@@ -55,7 +55,6 @@
     <string name="sort_by_size">Sort by Size</string>
 
     <!-- Remote Cache -->
-    <string name="opening_from_cache">Opening from cache</string>
     <string name="downloading">Downloading…</string>
     <string name="error_downloading">Error downloading file</string>
     <string name="no_files_to_share">No local or cached files ready to share</string>

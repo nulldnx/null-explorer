@@ -470,7 +470,6 @@ class MainActivity : AppCompatActivity() {
         } else {
             val cached = RemoteCacheManager.getCachedFile(this, item)
             if (cached != null) {
-                Toast.makeText(this, R.string.opening_from_cache, Toast.LENGTH_SHORT).show()
                 launchFileIntent(cached)
             } else {
                 downloadAndOpenFile(item)
