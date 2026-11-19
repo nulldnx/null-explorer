@@ -115,7 +115,8 @@ class DriveStorageBackend(
             val filesArray = json.optJSONArray("files") ?: return@withContext emptyList()
 
             val items = mutableListOf<StorageItem>()
-            val dateFormat = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            val dateFormatMillis = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+            val dateFormatSec = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
 
             for (i in 0 until filesArray.length()) {
                 val obj = filesArray.getJSONObject(i)
@@ -127,7 +128,15 @@ class DriveStorageBackend(
                 val isDir = mime == folderMime
                 val size = obj.optLong("size", 0L)
                 val modTimeStr = obj.optString("modifiedTime")
-                val modTime = try { dateFormat.parse(modTimeStr)?.time ?: 0L } catch (e: Exception) { 0L }
+                val modTime = try {
+                    dateFormatMillis.parse(modTimeStr)?.time
+                } catch (_: Exception) {
+                    try {
+                        dateFormatSec.parse(modTimeStr)?.time ?: 0L
+                    } catch (_: Exception) {
+                        0L
+                    }
+                } ?: 0L
                 val thumbLink = obj.optString("thumbnailLink", "")
 
                 if (isDir) {

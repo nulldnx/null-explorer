@@ -10,6 +10,7 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.nulldnx.explorer.R
+import com.nulldnx.explorer.cache.RemoteCacheManager
 import com.nulldnx.explorer.databinding.ItemFileGridBinding
 import com.nulldnx.explorer.model.StorageBackendType
 import com.nulldnx.explorer.model.StorageItem
@@ -116,7 +117,15 @@ class FileGridAdapter(
                 binding.ivIcon.setImageResource(defaultIcon)
                 val size = item.formattedSize()
                 val date = item.formattedDate()
-                binding.tvDetails.text = if (size.isNotEmpty() && date.isNotEmpty()) "$size • $date" else size
+                val isRemote = item.backendType != StorageBackendType.LOCAL
+                val isCached = isRemote && RemoteCacheManager.isCached(binding.root.context, item)
+
+                binding.tvDetails.text = when {
+                    isCached && size.isNotEmpty() -> "$size • Cached"
+                    isCached -> "Cached"
+                    size.isNotEmpty() && date.isNotEmpty() -> "$size • $date"
+                    else -> size
+                }
 
                 if (ThumbnailLoader.isThumbnailSupported(item)) {
                     val cached = ThumbnailLoader.getCachedThumbnail(item)

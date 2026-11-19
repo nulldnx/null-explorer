@@ -36,26 +36,40 @@ object RemoteCacheManager {
         val dir = getCacheDir(context, item.backendType)
         val hash = hashPath(item.path)
         val safeName = sanitizeName(item.name)
-        return File(dir, "${hash}_${safeName}")
+        return File(dir, "${hash}_${item.size}_${item.lastModified}_${safeName}")
+    }
+
+    fun isCached(context: Context, item: StorageItem): Boolean {
+        return getCachedFile(context, item) != null
     }
 
     fun getCachedFile(context: Context, item: StorageItem): File? {
-        val file = getCacheFileTarget(context, item)
-        if (!file.exists() || file.length() == 0L) {
-            return null
+        val dir = getCacheDir(context, item.backendType)
+        val hash = hashPath(item.path)
+        val safeName = sanitizeName(item.name)
+
+        // 1. Check exact match: hash + size + lastModified + name
+        val exactFile = File(dir, "${hash}_${item.size}_${item.lastModified}_${safeName}")
+        if (exactFile.exists() && exactFile.length() > 0L) {
+            if (item.size <= 0L || exactFile.length() == item.size) {
+                return exactFile
+            }
         }
 
-        // If server reported a valid size, compare it
-        if (item.size > 0L && file.length() != item.size) {
-            return null
+        // 2. Fallback check: any existing non-tmp cache file for this item's hash with valid size
+        val candidates = dir.listFiles { _, name ->
+            name.startsWith("${hash}_") && !name.contains(".tmp")
+        } ?: return null
+
+        for (candidate in candidates) {
+            if (candidate.exists() && candidate.length() > 0L) {
+                if (item.size <= 0L || candidate.length() == item.size) {
+                    return candidate
+                }
+            }
         }
 
-        // If server reported a newer lastModified, cache is stale
-        if (item.lastModified > 0L && file.lastModified() < item.lastModified) {
-            return null
-        }
-
-        return file
+        return null
     }
 
     suspend fun downloadToCache(
@@ -63,8 +77,11 @@ object RemoteCacheManager {
         backend: StorageBackend,
         item: StorageItem
     ): File? = withContext(Dispatchers.IO) {
-        val targetFile = getCacheFileTarget(context, item)
-        val tempFile = File(targetFile.parentFile, "${targetFile.name}.tmp_${System.currentTimeMillis()}")
+        val dir = getCacheDir(context, item.backendType)
+        val hash = hashPath(item.path)
+        val safeName = sanitizeName(item.name)
+        val targetFile = File(dir, "${hash}_${item.size}_${item.lastModified}_${safeName}")
+        val tempFile = File(dir, "download_${hash}_${System.currentTimeMillis()}.tmp")
 
         try {
             val inStream = backend.openInputStream(item.path) ?: return@withContext null
@@ -74,20 +91,29 @@ object RemoteCacheManager {
                 }
             }
 
-            if (item.lastModified > 0L) {
-                tempFile.setLastModified(item.lastModified)
+            if (tempFile.length() == 0L) {
+                tempFile.delete()
+                return@withContext null
             }
 
-            if (targetFile.exists()) {
-                targetFile.delete()
-            }
+            // Remove any older cached version of this item
+            dir.listFiles { _, name ->
+                name.startsWith("${hash}_") && !name.contains(".tmp")
+            }?.forEach { it.delete() }
 
             if (tempFile.renameTo(targetFile)) {
                 trimCacheIfNeeded(context)
                 targetFile
             } else {
+                // Fallback copy if renameTo fails across mounts
+                tempFile.inputStream().use { input ->
+                    targetFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
                 tempFile.delete()
-                null
+                trimCacheIfNeeded(context)
+                targetFile
             }
         } catch (_: Exception) {
             if (tempFile.exists()) {
@@ -103,7 +129,7 @@ object RemoteCacheManager {
             if (!baseDir.exists()) return
 
             val allFiles = baseDir.walkTopDown()
-                .filter { it.isFile && !it.name.contains(".tmp_") }
+                .filter { it.isFile && !it.name.contains(".tmp") }
                 .toList()
 
             var totalBytes = allFiles.sumOf { it.length() }

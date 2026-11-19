@@ -528,6 +528,7 @@ class MainActivity : AppCompatActivity() {
             val cachedFile = RemoteCacheManager.downloadToCache(this@MainActivity, currentBackend, item)
             progressDialog.dismiss()
             if (cachedFile != null) {
+                adapter.notifyDataSetChanged()
                 launchFileIntent(cachedFile)
             } else {
                 Toast.makeText(this@MainActivity, R.string.error_downloading, Toast.LENGTH_SHORT).show()

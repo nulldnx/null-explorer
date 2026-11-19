@@ -6,8 +6,6 @@ import com.nulldnx.explorer.model.StorageItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -82,7 +80,7 @@ class RemoteCacheManagerTest {
 
         val hash = RemoteCacheManager.hashPath(item.path)
         val safeName = RemoteCacheManager.sanitizeName(item.name)
-        val targetFile = File(driveDir, "${hash}_${safeName}")
+        val targetFile = File(driveDir, "${hash}_${item.size}_${item.lastModified}_${safeName}")
 
         // 1. Non-existent file -> Cache miss
         assertFalse(targetFile.exists())
@@ -95,10 +93,9 @@ class RemoteCacheManagerTest {
         targetFile.writeBytes(ByteArray(250))
         assertNotEquals(item.size, targetFile.length())
 
-        // 4. Complete matching file with fresh timestamp -> Cache hit
+        // 4. Complete matching file with matching size -> Cache hit
         targetFile.writeBytes(ByteArray(500))
-        targetFile.setLastModified(2500L)
         assertEquals(item.size, targetFile.length())
-        assertTrue(targetFile.lastModified() >= item.lastModified)
+        assertTrue(targetFile.exists())
     }
 }
