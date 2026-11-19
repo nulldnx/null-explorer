@@ -1,5 +1,6 @@
 package com.nulldnx.explorer.data
 
+import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
@@ -7,6 +8,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.nulldnx.explorer.model.AppItem
 import kotlinx.coroutines.Dispatchers
@@ -111,23 +113,27 @@ object AppManager {
         } catch (_: Exception) {}
     }
 
-    @Suppress("DEPRECATION")
     fun uninstallApp(context: Context, packageName: String) {
-        try {
-            val intent = Intent(Intent.ACTION_UNINSTALL_PACKAGE).apply {
-                data = Uri.parse("package:$packageName")
-                putExtra(Intent.EXTRA_RETURN_RESULT, true)
+        val packageUri = Uri.parse("package:$packageName")
+        val intent = Intent(Intent.ACTION_DELETE, packageUri).apply {
+            putExtra(Intent.EXTRA_RETURN_RESULT, true)
+            if (context !is Activity) {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
+        }
+        try {
             context.startActivity(intent)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             try {
-                val fallbackIntent = Intent(Intent.ACTION_DELETE).apply {
-                    data = Uri.parse("package:$packageName")
+                @Suppress("DEPRECATION")
+                val fallbackIntent = Intent(Intent.ACTION_UNINSTALL_PACKAGE, packageUri).apply {
+                    putExtra(Intent.EXTRA_RETURN_RESULT, true)
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
                 context.startActivity(fallbackIntent)
-            } catch (_: Exception) {}
+            } catch (e2: Exception) {
+                Toast.makeText(context, "Cannot uninstall: ${e2.message}", Toast.LENGTH_SHORT).show()
+            }
         }
     }
 
