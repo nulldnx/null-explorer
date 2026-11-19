@@ -41,11 +41,15 @@ class SmbStorageBackend(
     private var session: Session? = null
     private var diskShare: DiskShare? = null
 
-    private suspend fun getConnectedShare(): DiskShare = withContext(Dispatchers.IO) {
-        val existing = diskShare
-        if (existing != null && existing.isConnected) {
-            return@withContext existing
+    private suspend fun getConnectedShare(forceReconnect: Boolean = false): DiskShare = withContext(Dispatchers.IO) {
+        if (!forceReconnect) {
+            val existing = diskShare
+            if (existing != null && existing.isConnected) {
+                return@withContext existing
+            }
         }
+
+        disconnect()
 
         val client = SMBClient()
         val conn = client.connect(config.host, config.port)
@@ -65,12 +69,44 @@ class SmbStorageBackend(
         share
     }
 
+    private fun isConnectionResetOrClosed(e: Throwable): Boolean {
+        var curr: Throwable? = e
+        while (curr != null) {
+            val msg = curr.message?.lowercase() ?: ""
+            val cls = curr.javaClass.name.lowercase()
+            if (cls.contains("transportexception") ||
+                cls.contains("socketexception") ||
+                cls.contains("econnreset") ||
+                cls.contains("brokenpipe") ||
+                msg.contains("connection reset") ||
+                msg.contains("broken pipe") ||
+                msg.contains("socket closed") ||
+                msg.contains("connection closed") ||
+                msg.contains("transport error")
+            ) {
+                return true
+            }
+            curr = curr.cause
+        }
+        return false
+    }
+
     private fun toSmbPath(path: String): String = path.replace('/', '\\').trim('\\')
 
     override suspend fun listFiles(path: String, showHidden: Boolean): List<StorageItem> = withContext(Dispatchers.IO) {
-        val share = getConnectedShare()
         val smbPath = toSmbPath(path)
-        val list = share.list(smbPath)
+        val list = try {
+            val share = getConnectedShare()
+            share.list(smbPath)
+        } catch (e: Exception) {
+            if (isConnectionResetOrClosed(e)) {
+                disconnect()
+                val retryShare = getConnectedShare(forceReconnect = true)
+                retryShare.list(smbPath)
+            } else {
+                throw e
+            }
+        }
 
         list.mapNotNull { info ->
             val name = info.fileName
@@ -100,7 +136,7 @@ class SmbStorageBackend(
             share.mkdir(target)
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            if (isConnectionResetOrClosed(e)) disconnect()
             false
         }
     }
@@ -154,7 +190,7 @@ class SmbStorageBackend(
             }
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            if (isConnectionResetOrClosed(e)) disconnect()
             false
         }
     }
@@ -178,7 +214,7 @@ class SmbStorageBackend(
             }
             true
         } catch (e: Exception) {
-            e.printStackTrace()
+            if (isConnectionResetOrClosed(e)) disconnect()
             false
         }
     }
@@ -217,7 +253,7 @@ class SmbStorageBackend(
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            if (isConnectionResetOrClosed(e)) disconnect()
             null
         }
     }
@@ -245,7 +281,7 @@ class SmbStorageBackend(
                 }
             }
         } catch (e: Exception) {
-            e.printStackTrace()
+            if (isConnectionResetOrClosed(e)) disconnect()
             null
         }
     }
@@ -256,6 +292,7 @@ class SmbStorageBackend(
             val p = toSmbPath(path)
             share.fileExists(p) || share.folderExists(p)
         } catch (e: Exception) {
+            if (isConnectionResetOrClosed(e)) disconnect()
             false
         }
     }

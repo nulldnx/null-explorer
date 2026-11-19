@@ -26,6 +26,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.MimeTypeMap
+import com.nulldnx.explorer.util.NetworkHelper
 import com.nulldnx.explorer.cache.RemoteCacheManager
 import android.widget.Button
 import android.widget.CheckBox
@@ -395,6 +396,50 @@ class MainActivity : AppCompatActivity() {
         binding.tvEmpty.visibility = View.GONE
 
         lifecycleScope.launch {
+            // Instant network pre-check for remote backends
+            when (currentBackend.type) {
+                StorageBackendType.LOCAL -> { /* Local storage needs no network */ }
+                StorageBackendType.DRIVE -> {
+                    if (!NetworkHelper.isNetworkAvailable(this@MainActivity)) {
+                        val errorMsg = "No internet connection. Please check your network to access Google Drive."
+                        binding.progressBar.visibility = View.GONE
+                        binding.swipeRefreshLayout.isRefreshing = false
+                        currentFiles = emptyList()
+                        adapter.submitList(emptyList())
+                        binding.tvEmpty.text = errorMsg
+                        binding.tvEmpty.visibility = View.VISIBLE
+                        Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                }
+                StorageBackendType.SMB -> {
+                    if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this@MainActivity)) {
+                        val errorMsg = "Wi-Fi is turned off. Please connect to Wi-Fi to access Samba."
+                        binding.progressBar.visibility = View.GONE
+                        binding.swipeRefreshLayout.isRefreshing = false
+                        currentFiles = emptyList()
+                        adapter.submitList(emptyList())
+                        binding.tvEmpty.text = errorMsg
+                        binding.tvEmpty.visibility = View.VISIBLE
+                        Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                }
+                StorageBackendType.FTP -> {
+                    if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this@MainActivity)) {
+                        val errorMsg = "Wi-Fi is turned off. Please connect to Wi-Fi to access FTP."
+                        binding.progressBar.visibility = View.GONE
+                        binding.swipeRefreshLayout.isRefreshing = false
+                        currentFiles = emptyList()
+                        adapter.submitList(emptyList())
+                        binding.tvEmpty.text = errorMsg
+                        binding.tvEmpty.visibility = View.VISIBLE
+                        Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
+                        return@launch
+                    }
+                }
+            }
+
             try {
                 val items = currentBackend.listFiles(path, showHiddenFiles)
                 currentFiles = items
@@ -405,21 +450,86 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 binding.progressBar.visibility = View.GONE
                 binding.swipeRefreshLayout.isRefreshing = false
-                val msg = e.message ?: ""
-                val errorMsg = when {
-                    msg.contains("STATUS_BAD_NETWORK_NAME", ignoreCase = true) ->
-                        "The shared resource does not exist on the Samba server."
-                    msg.contains("STATUS_LOGON_FAILURE", ignoreCase = true) ->
-                        "Invalid username or password on Samba."
-                    msg.contains("STATUS_ACCESS_DENIED", ignoreCase = true) ->
-                        "Access denied to Samba resource."
-                    else -> "Error listing files: ${e.localizedMessage ?: e.message}"
-                }
+                currentFiles = emptyList()
+                adapter.submitList(emptyList())
+                val errorMsg = resolveHumanReadableError(e, currentBackend)
                 Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
                 binding.tvEmpty.text = errorMsg
                 binding.tvEmpty.visibility = View.VISIBLE
             }
         }
+    }
+
+    private fun resolveHumanReadableError(e: Throwable, backend: StorageBackend): String {
+        var curr: Throwable? = e
+        var root: Throwable = e
+        val allMessages = StringBuilder()
+        while (curr != null) {
+            root = curr
+            val msg = curr.message
+            if (!msg.isNullOrBlank()) {
+                allMessages.append(msg).append(" ")
+            }
+            curr = curr.cause
+        }
+        val combined = allMessages.toString()
+
+        if (root is java.net.UnknownHostException || combined.contains("UnknownHostException", ignoreCase = true)) {
+            return when (backend.type) {
+                StorageBackendType.DRIVE -> "Could not reach Google Drive. Check your internet connection."
+                StorageBackendType.SMB -> "Samba server not found. Check server address or Wi-Fi connection."
+                StorageBackendType.FTP -> "FTP server not found. Check server address or Wi-Fi connection."
+                else -> "Server not found. Check your network connection."
+            }
+        }
+
+        if (root is java.net.SocketTimeoutException || combined.contains("SocketTimeoutException", ignoreCase = true) || combined.contains("timed out", ignoreCase = true)) {
+            return "Connection timed out. Check if server is reachable on your Wi-Fi network."
+        }
+
+        if (root is java.net.ConnectException || combined.contains("ConnectException", ignoreCase = true)) {
+            if (combined.contains("refused", ignoreCase = true)) {
+                return "Connection refused. Please ensure the server is active on the target device."
+            }
+            if (combined.contains("unreachable", ignoreCase = true)) {
+                return "Network is unreachable. Please check your Wi-Fi connection."
+            }
+            return "Could not connect to server. Check IP address and port."
+        }
+
+        if (root is java.net.SocketException || combined.contains("SocketException", ignoreCase = true)) {
+            if (combined.contains("Connection reset", ignoreCase = true) || combined.contains("Broken pipe", ignoreCase = true)) {
+                return "Connection was reset by server. Please try again."
+            }
+            if (combined.contains("Network is unreachable", ignoreCase = true)) {
+                return "Wi-Fi is not connected or network is unreachable."
+            }
+            return "Network connection dropped. Please try again."
+        }
+
+        if (combined.contains("STATUS_BAD_NETWORK_NAME", ignoreCase = true)) {
+            return "The shared folder does not exist on the Samba server."
+        }
+        if (combined.contains("STATUS_LOGON_FAILURE", ignoreCase = true)) {
+            return "Invalid username or password on Samba."
+        }
+        if (combined.contains("STATUS_ACCESS_DENIED", ignoreCase = true)) {
+            return "Access denied to Samba resource."
+        }
+
+        if (backend.type == StorageBackendType.FTP && (combined.contains("530", ignoreCase = true) || combined.contains("login incorrect", ignoreCase = true))) {
+            return "Invalid FTP username or password."
+        }
+
+        if (backend.type == StorageBackendType.DRIVE) {
+            if (combined.contains("401", ignoreCase = true) || combined.contains("403", ignoreCase = true)) {
+                return "Google Drive session expired or access denied."
+            }
+        }
+
+        val cleanMsg = root.localizedMessage ?: root.message ?: e.localizedMessage ?: e.message ?: "Unknown error"
+        val displayMsg = cleanMsg.replace(Regex("^[a-zA-Z0-9_.]+(\\.[a-zA-Z0-9_]+Exception|Error):\\s*"), "").trim()
+        return if (displayMsg.isNotBlank()) "Error: $displayMsg" else "An unexpected connection error occurred."
     }
 
     private fun sortItems(items: List<StorageItem>): List<StorageItem> {
@@ -523,15 +633,49 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun downloadAndOpenFile(item: StorageItem) {
+        val alreadyCached = RemoteCacheManager.getCachedFile(this, item)
+        if (alreadyCached != null) {
+            launchFileIntent(alreadyCached)
+            return
+        }
+
+        when (item.backendType) {
+            StorageBackendType.LOCAL -> {}
+            StorageBackendType.DRIVE -> {
+                if (!NetworkHelper.isNetworkAvailable(this)) {
+                    Toast.makeText(this, "No internet connection. Cannot download file.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            }
+            StorageBackendType.SMB -> {
+                if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this)) {
+                    Toast.makeText(this, "Wi-Fi is turned off. Cannot download file from Samba.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            }
+            StorageBackendType.FTP -> {
+                if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this)) {
+                    Toast.makeText(this, "Wi-Fi is turned off. Cannot download file from FTP.", Toast.LENGTH_SHORT).show()
+                    return
+                }
+            }
+        }
+
         val progressDialog = showProgressDialog(getString(R.string.downloading), item.name)
         lifecycleScope.launch {
-            val cachedFile = RemoteCacheManager.downloadToCache(this@MainActivity, currentBackend, item)
-            progressDialog.dismiss()
-            if (cachedFile != null) {
-                adapter.notifyDataSetChanged()
-                launchFileIntent(cachedFile)
-            } else {
-                Toast.makeText(this@MainActivity, R.string.error_downloading, Toast.LENGTH_SHORT).show()
+            try {
+                val cachedFile = RemoteCacheManager.downloadToCache(this@MainActivity, currentBackend, item)
+                progressDialog.dismiss()
+                if (cachedFile != null) {
+                    adapter.notifyDataSetChanged()
+                    launchFileIntent(cachedFile)
+                } else {
+                    Toast.makeText(this@MainActivity, R.string.error_downloading, Toast.LENGTH_SHORT).show()
+                }
+            } catch (e: Exception) {
+                progressDialog.dismiss()
+                val errorMsg = resolveHumanReadableError(e, currentBackend)
+                Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -563,25 +707,51 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun executePaste() {
+        val clipboard = TransferManager.clipboard ?: return
+        val sourceBackend = clipboard.sourceBackend
+        val targetBackend = currentBackend
+
+        val sourceNeedsWifi = sourceBackend.type == StorageBackendType.SMB || sourceBackend.type == StorageBackendType.FTP
+        val targetNeedsWifi = targetBackend.type == StorageBackendType.SMB || targetBackend.type == StorageBackendType.FTP
+        if ((sourceNeedsWifi || targetNeedsWifi) && !NetworkHelper.isWifiOrLocalNetworkAvailable(this)) {
+            Toast.makeText(this, "Wi-Fi is turned off. Please connect to Wi-Fi to transfer files.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val sourceNeedsDrive = sourceBackend.type == StorageBackendType.DRIVE
+        val targetNeedsDrive = targetBackend.type == StorageBackendType.DRIVE
+        if ((sourceNeedsDrive || targetNeedsDrive) && !NetworkHelper.isNetworkAvailable(this)) {
+            Toast.makeText(this, "No internet connection. Please check your network to transfer files.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
         val dialog = showProgressDialog("Transferring...", "Preparing...")
         lifecycleScope.launch {
-            val ok = TransferManager.executePaste(
-                targetBackend = currentBackend,
-                targetDirPath = currentPath,
-                onProgress = { file, _, total, index ->
-                    lifecycleScope.launch(Dispatchers.Main) {
-                        dialog.findViewById<TextView>(R.id.tvProgressStatus)?.text = "($index/$total) $file"
+            try {
+                val ok = TransferManager.executePaste(
+                    targetBackend = currentBackend,
+                    targetDirPath = currentPath,
+                    onProgress = { file, _, total, index ->
+                        lifecycleScope.launch(Dispatchers.Main) {
+                            dialog.findViewById<TextView>(R.id.tvProgressStatus)?.text = "($index/$total) $file"
+                        }
                     }
+                )
+                dialog.dismiss()
+                updatePasteBar()
+                if (ok) {
+                    Toast.makeText(this@MainActivity, "Successfully completed", Toast.LENGTH_SHORT).show()
+                } else {
+                    Toast.makeText(this@MainActivity, "Transfer completed with warnings", Toast.LENGTH_SHORT).show()
                 }
-            )
-            dialog.dismiss()
-            updatePasteBar()
-            if (ok) {
-                Toast.makeText(this@MainActivity, "Successfully completed", Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(this@MainActivity, "Transfer completed with warnings", Toast.LENGTH_SHORT).show()
+                loadDirectory(currentPath)
+            } catch (e: Exception) {
+                dialog.dismiss()
+                updatePasteBar()
+                val errorMsg = resolveHumanReadableError(e, currentBackend)
+                Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
+                loadDirectory(currentPath)
             }
-            loadDirectory(currentPath)
         }
     }
 
@@ -672,7 +842,27 @@ class MainActivity : AppCompatActivity() {
         return (dp * resources.displayMetrics.density).toInt()
     }
 
+    private fun checkRemoteNetworkAvailable(): Boolean {
+        when (currentBackend.type) {
+            StorageBackendType.SMB, StorageBackendType.FTP -> {
+                if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this)) {
+                    Toast.makeText(this, "Wi-Fi is turned off. Please connect to Wi-Fi.", Toast.LENGTH_SHORT).show()
+                    return false
+                }
+            }
+            StorageBackendType.DRIVE -> {
+                if (!NetworkHelper.isNetworkAvailable(this)) {
+                    Toast.makeText(this, "No internet connection. Please check your network.", Toast.LENGTH_SHORT).show()
+                    return false
+                }
+            }
+            else -> {}
+        }
+        return true
+    }
+
     private fun showNewFolderDialog() {
+        if (!checkRemoteNetworkAvailable()) return
         val dialog = Dialog(this)
         dialog.setContentView(R.layout.dialog_new_folder)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -686,12 +876,18 @@ class MainActivity : AppCompatActivity() {
             val name = et.text.toString().trim()
             if (name.isNotEmpty()) {
                 lifecycleScope.launch {
-                    val ok = currentBackend.createFolder(currentPath, name)
-                    dialog.dismiss()
-                    if (ok) {
-                        loadDirectory(currentPath)
-                    } else {
-                        Toast.makeText(this@MainActivity, "Could not create folder", Toast.LENGTH_SHORT).show()
+                    try {
+                        val ok = currentBackend.createFolder(currentPath, name)
+                        dialog.dismiss()
+                        if (ok) {
+                            loadDirectory(currentPath)
+                        } else {
+                            Toast.makeText(this@MainActivity, "Could not create folder", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        dialog.dismiss()
+                        val errorMsg = resolveHumanReadableError(e, currentBackend)
+                        Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -700,6 +896,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showRenameDialog(item: StorageItem) {
+        if (!checkRemoteNetworkAvailable()) return
         val dialog = Dialog(this)
         dialog.setContentView(R.layout.dialog_rename)
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -716,13 +913,19 @@ class MainActivity : AppCompatActivity() {
             val newName = et.text.toString().trim()
             if (newName.isNotEmpty() && newName != item.name) {
                 lifecycleScope.launch {
-                    val ok = currentBackend.rename(item, newName)
-                    dialog.dismiss()
-                    adapter.clearSelection()
-                    if (ok) {
-                        loadDirectory(currentPath)
-                    } else {
-                        Toast.makeText(this@MainActivity, "Could not rename", Toast.LENGTH_SHORT).show()
+                    try {
+                        val ok = currentBackend.rename(item, newName)
+                        dialog.dismiss()
+                        adapter.clearSelection()
+                        if (ok) {
+                            loadDirectory(currentPath)
+                        } else {
+                            Toast.makeText(this@MainActivity, "Could not rename", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (e: Exception) {
+                        dialog.dismiss()
+                        val errorMsg = resolveHumanReadableError(e, currentBackend)
+                        Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -731,6 +934,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun confirmDeleteSelected() {
+        if (!checkRemoteNetworkAvailable()) return
         val selected = adapter.selectedItems.toList()
         AlertDialog.Builder(this)
             .setTitle(R.string.action_delete)
@@ -739,22 +943,30 @@ class MainActivity : AppCompatActivity() {
                 val progress = showProgressDialog("Deleting...", "Deleting files...")
                 lifecycleScope.launch {
                     var failedCount = 0
-                    selected.forEach { item ->
-                        val ok = currentBackend.delete(item)
-                        if (!ok) {
-                            failedCount++
+                    try {
+                        selected.forEach { item ->
+                            val ok = currentBackend.delete(item)
+                            if (!ok) {
+                                failedCount++
+                            }
                         }
-                    }
-                    progress.dismiss()
-                    adapter.clearSelection()
-                    loadDirectory(currentPath)
-                    if (failedCount > 0) {
-                        Toast.makeText(
-                            this@MainActivity,
-                            if (failedCount == selected.size) "Could not delete file or folder"
-                            else "Could not delete $failedCount of ${selected.size} items",
-                            Toast.LENGTH_SHORT
-                        ).show()
+                        progress.dismiss()
+                        adapter.clearSelection()
+                        loadDirectory(currentPath)
+                        if (failedCount > 0) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                if (failedCount == selected.size) "Could not delete file or folder"
+                                else "Could not delete $failedCount of ${selected.size} items",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } catch (e: Exception) {
+                        progress.dismiss()
+                        adapter.clearSelection()
+                        val errorMsg = resolveHumanReadableError(e, currentBackend)
+                        Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_SHORT).show()
+                        loadDirectory(currentPath)
                     }
                 }
             }
@@ -1137,6 +1349,10 @@ class MainActivity : AppCompatActivity() {
 
         dialog.findViewById<Button>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
         btnConnect.setOnClickListener {
+            if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this)) {
+                Toast.makeText(this, "Wi-Fi is turned off. Please connect to Wi-Fi to connect to FTP.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val host = etHost.text.toString().trim()
             if (host.isEmpty()) {
                 etHost.error = "Ingresa la dirección IP o servidor"
@@ -1207,6 +1423,10 @@ class MainActivity : AppCompatActivity() {
         }
 
         btnScan.setOnClickListener {
+            if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this@MainActivity)) {
+                Toast.makeText(this@MainActivity, "Wi-Fi is turned off. Connect to Wi-Fi to scan local network.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             val progress = showProgressDialog("Scanning local network...", "Searching Samba servers...")
             lifecycleScope.launch {
                 val hosts = SmbScanner.scanLocalNetwork()
@@ -1231,6 +1451,10 @@ class MainActivity : AppCompatActivity() {
 
         dialog.findViewById<Button>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
         btnConnect.setOnClickListener {
+            if (!NetworkHelper.isWifiOrLocalNetworkAvailable(this@MainActivity)) {
+                Toast.makeText(this@MainActivity, "Wi-Fi is turned off. Connect to Wi-Fi to connect to Samba.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             var host = etHost.text.toString().trim()
             var share = etShare.text.toString().trim()
             if (host.isEmpty()) {
@@ -1268,8 +1492,8 @@ class MainActivity : AppCompatActivity() {
 
             val progress = showProgressDialog("Checking connection...", "Connecting to Samba server...")
             lifecycleScope.launch {
+                val backend = SmbStorageBackend(config)
                 try {
-                    val backend = SmbStorageBackend(config)
                     backend.listFiles("", showHidden = false) // Test listing
                     progress.dismiss()
                     connectionRepo.saveSmbConnection(config)
@@ -1278,23 +1502,17 @@ class MainActivity : AppCompatActivity() {
                     switchBackend(backend)
                 } catch (e: Exception) {
                     progress.dismiss()
+                    val errorMsg = resolveHumanReadableError(e, backend)
                     val msg = e.message ?: ""
                     when {
                         msg.contains("STATUS_BAD_NETWORK_NAME", ignoreCase = true) -> {
                             etShare.error = "Resource not found. On your PC it is named 'back' or 'storage'"
-                            Toast.makeText(this@MainActivity, "Shared resource '$share' does not exist on server", Toast.LENGTH_LONG).show()
                         }
                         msg.contains("STATUS_LOGON_FAILURE", ignoreCase = true) -> {
                             etPass.error = "Incorrect username or password"
-                            Toast.makeText(this@MainActivity, "Authentication failed. Check username and password (guest disabled)", Toast.LENGTH_LONG).show()
-                        }
-                        msg.contains("STATUS_ACCESS_DENIED", ignoreCase = true) -> {
-                            Toast.makeText(this@MainActivity, "Access denied to '$share' with this user", Toast.LENGTH_LONG).show()
-                        }
-                        else -> {
-                            Toast.makeText(this@MainActivity, "Connection error: ${e.localizedMessage ?: e.message}", Toast.LENGTH_LONG).show()
                         }
                     }
+                    Toast.makeText(this@MainActivity, errorMsg, Toast.LENGTH_LONG).show()
                 }
             }
         }
@@ -1393,6 +1611,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startDriveAccountPicker() {
+        if (!NetworkHelper.isNetworkAvailable(this)) {
+            Toast.makeText(this, "No internet connection. Please check your network to connect Google Drive.", Toast.LENGTH_SHORT).show()
+            return
+        }
         try {
             val intent = AccountManager.newChooseAccountIntent(
                 null,
@@ -1411,6 +1633,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun requestDriveToken(accountName: String) {
+        if (!NetworkHelper.isNetworkAvailable(this)) {
+            Toast.makeText(this, "No internet connection. Please check your network.", Toast.LENGTH_SHORT).show()
+            return
+        }
         val scope = "oauth2:https://www.googleapis.com/auth/drive"
         binding.progressBar.visibility = View.VISIBLE
         lifecycleScope.launch(Dispatchers.IO) {
@@ -1442,8 +1668,8 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 withContext(Dispatchers.Main) {
                     binding.progressBar.visibility = View.GONE
-                    val msg = e.localizedMessage ?: "Authentication error"
-                    Toast.makeText(this@MainActivity, "Google Drive: $msg", Toast.LENGTH_LONG).show()
+                    val errorMsg = resolveHumanReadableError(e, DriveStorageBackend(DriveConnectionConfig("", accountName, ""), this@MainActivity))
+                    Toast.makeText(this@MainActivity, "Google Drive: $errorMsg", Toast.LENGTH_LONG).show()
                 }
             }
         }

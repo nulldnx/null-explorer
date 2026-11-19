@@ -24,8 +24,17 @@ class FtpStorageBackend(
     private suspend fun getConnectedClient(): FTPClient = withContext(Dispatchers.IO) {
         val existing = client
         if (existing != null && existing.isConnected && existing.isAvailable) {
-            return@withContext existing
+            try {
+                if (existing.sendNoOp()) {
+                    return@withContext existing
+                }
+            } catch (_: Exception) {}
         }
+
+        try {
+            client?.disconnect()
+        } catch (_: Exception) {}
+        client = null
 
         val ftp = FTPClient().apply {
             setConnectTimeout(10000)
@@ -58,29 +67,31 @@ class FtpStorageBackend(
     }
 
     override suspend fun listFiles(path: String, showHidden: Boolean): List<StorageItem> = withContext(Dispatchers.IO) {
-        try {
-            val ftp = getConnectedClient()
-            val files = ftp.listFiles(path) ?: return@withContext emptyList()
-            val normalizedPath = if (path.endsWith("/")) path.dropLast(1) else path
-
-            files.mapNotNull { f ->
-                val name = f.name
-                if (name == "." || name == "..") return@mapNotNull null
-                if (!showHidden && name.startsWith(".")) return@mapNotNull null
-
-                val itemPath = if (normalizedPath.isEmpty() || normalizedPath == "/") "/$name" else "$normalizedPath/$name"
-                StorageItem(
-                    name = name,
-                    path = itemPath,
-                    size = if (f.isDirectory) 0L else f.size,
-                    lastModified = f.timestamp?.timeInMillis ?: 0L,
-                    isDirectory = f.isDirectory,
-                    backendType = StorageBackendType.FTP
-                )
-            }
+        val ftp = getConnectedClient()
+        val files = try {
+            ftp.listFiles(path)
         } catch (e: Exception) {
-            e.printStackTrace()
-            emptyList()
+            disconnect()
+            val retryFtp = getConnectedClient()
+            retryFtp.listFiles(path)
+        } ?: return@withContext emptyList()
+
+        val normalizedPath = if (path.endsWith("/")) path.dropLast(1) else path
+
+        files.mapNotNull { f ->
+            val name = f.name
+            if (name == "." || name == "..") return@mapNotNull null
+            if (!showHidden && name.startsWith(".")) return@mapNotNull null
+
+            val itemPath = if (normalizedPath.isEmpty() || normalizedPath == "/") "/$name" else "$normalizedPath/$name"
+            StorageItem(
+                name = name,
+                path = itemPath,
+                size = if (f.isDirectory) 0L else f.size,
+                lastModified = f.timestamp?.timeInMillis ?: 0L,
+                isDirectory = f.isDirectory,
+                backendType = StorageBackendType.FTP
+            )
         }
     }
 

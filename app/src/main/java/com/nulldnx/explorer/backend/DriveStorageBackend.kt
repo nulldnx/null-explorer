@@ -116,7 +116,7 @@ class DriveStorageBackend(
             }
 
             if (conn.responseCode != 200) {
-                return@withContext emptyList()
+                throw IOException("Google Drive HTTP error: ${conn.responseCode}")
             }
 
             val response = conn.inputStream.bufferedReader().use { it.readText() }
@@ -169,7 +169,7 @@ class DriveStorageBackend(
             items
         } catch (e: Exception) {
             e.printStackTrace()
-            emptyList()
+            throw e
         }
     }
 
