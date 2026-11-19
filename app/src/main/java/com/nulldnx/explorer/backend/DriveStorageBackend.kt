@@ -2,6 +2,8 @@ package com.nulldnx.explorer.backend
 
 import android.accounts.Account
 import android.content.Context
+import android.os.Build
+import android.webkit.MimeTypeMap
 import com.google.android.gms.auth.GoogleAuthUtil
 import com.nulldnx.explorer.model.DriveConnectionConfig
 import com.nulldnx.explorer.model.StorageBackendType
@@ -9,6 +11,10 @@ import com.nulldnx.explorer.model.StorageItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
+import java.io.File
+import java.io.FileInputStream
+import java.io.FileOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.HttpURLConnection
@@ -16,6 +22,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 class DriveStorageBackend(
     val config: DriveConnectionConfig,
@@ -29,11 +36,13 @@ class DriveStorageBackend(
 
     private val folderMime = "application/vnd.google-apps.folder"
 
-    private val parentMap = java.util.concurrent.ConcurrentHashMap<String, String>()
-    private val nameMap = java.util.concurrent.ConcurrentHashMap<String, String>()
+    private val parentMap = ConcurrentHashMap<String, String>()
+    private val nameMap = ConcurrentHashMap<String, String>()
+    private val pathToIdMap = ConcurrentHashMap<String, String>()
 
     init {
         nameMap["root"] = username
+        pathToIdMap["root"] = "root"
     }
 
     override fun getParentPath(currentPath: String): String? {
@@ -164,8 +173,72 @@ class DriveStorageBackend(
         }
     }
 
-    override suspend fun createFolder(parentPath: String, folderName: String): Boolean = withContext(Dispatchers.IO) {
-        val parentId = if (parentPath.isBlank() || parentPath == "/") "root" else parentPath
+    private suspend fun resolveFolderId(path: String): String = withContext(Dispatchers.IO) {
+        val clean = path.trim().removePrefix("/").removeSuffix("/")
+        if (clean.isBlank() || clean == "root") return@withContext "root"
+
+        pathToIdMap[clean]?.let { return@withContext it }
+
+        if (!clean.contains('/')) {
+            return@withContext clean
+        }
+
+        val segments = clean.split('/')
+        var currentId = if (segments[0] == "root" || segments[0].isBlank()) "root" else segments[0]
+
+        for (i in 1 until segments.size) {
+            val segment = segments[i]
+            if (segment.isBlank()) continue
+            val pathKey = segments.subList(0, i + 1).joinToString("/")
+            val cached = pathToIdMap[pathKey] ?: pathToIdMap["$currentId/$segment"]
+            if (cached != null) {
+                currentId = cached
+            } else {
+                val foundId = findFolderIdByName(currentId, segment)
+                if (foundId != null) {
+                    pathToIdMap[pathKey] = foundId
+                    pathToIdMap["$currentId/$segment"] = foundId
+                    parentMap[foundId] = currentId
+                    nameMap[foundId] = segment
+                    currentId = foundId
+                } else {
+                    val createdId = createFolderAndGetId(currentId, segment)
+                    if (createdId != null) {
+                        pathToIdMap[pathKey] = createdId
+                        pathToIdMap["$currentId/$segment"] = createdId
+                        currentId = createdId
+                    }
+                }
+            }
+        }
+        currentId
+    }
+
+    private suspend fun findFolderIdByName(parentId: String, folderName: String): String? = withContext(Dispatchers.IO) {
+        try {
+            val escapedName = folderName.replace("\\", "\\\\").replace("'", "\\'")
+            val query = "'$parentId' in parents and name = '$escapedName' and mimeType = '$folderMime' and trashed = false"
+            val encodedQuery = URLEncoder.encode(query, "UTF-8")
+            val url = URL("https://www.googleapis.com/drive/v3/files?q=$encodedQuery&fields=files(id,name)&pageSize=1")
+            var conn = openConnection(url, "GET")
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "GET")
+            }
+            if (conn.responseCode == 200) {
+                val response = conn.inputStream.bufferedReader().use { it.readText() }
+                val files = JSONObject(response).optJSONArray("files")
+                if (files != null && files.length() > 0) {
+                    return@withContext files.getJSONObject(0).optString("id")
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun createFolderAndGetId(parentId: String, folderName: String): String? = withContext(Dispatchers.IO) {
         try {
             val url = URL("https://www.googleapis.com/drive/v3/files")
             val body = JSONObject().apply {
@@ -184,22 +257,30 @@ class DriveStorageBackend(
             }
 
             if (conn.responseCode in 200..299) {
-                try {
-                    val respJson = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-                    val newId = respJson.optString("id")
-                    if (newId.isNotBlank()) {
-                        parentMap[newId] = parentId
-                        nameMap[newId] = folderName
-                    }
-                } catch (e: Exception) {
-                    // Ignore parse error
+                val respJson = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val newId = respJson.optString("id")
+                if (newId.isNotBlank()) {
+                    parentMap[newId] = parentId
+                    nameMap[newId] = folderName
+                    return@withContext newId
                 }
-                true
-            } else {
-                false
             }
+            null
         } catch (e: Exception) {
             e.printStackTrace()
+            null
+        }
+    }
+
+    override suspend fun createFolder(parentPath: String, folderName: String): Boolean = withContext(Dispatchers.IO) {
+        val parentId = resolveFolderId(parentPath)
+        val newId = createFolderAndGetId(parentId, folderName)
+        if (newId != null) {
+            val pTrim = parentPath.trimEnd('/')
+            pathToIdMap["$pTrim/$folderName".removePrefix("/")] = newId
+            pathToIdMap["$parentId/$folderName"] = newId
+            true
+        } else {
             false
         }
     }
@@ -216,6 +297,7 @@ class DriveStorageBackend(
             if (ok) {
                 parentMap.remove(item.path)
                 nameMap.remove(item.path)
+                pathToIdMap.values.removeAll(listOf(item.path))
             }
             ok
         } catch (e: Exception) {
@@ -280,19 +362,262 @@ class DriveStorageBackend(
         }
     }
 
-    override suspend fun openOutputStream(path: String): OutputStream? = withContext(Dispatchers.IO) {
+    private suspend fun findExistingFileId(parentId: String, fileName: String): String? = withContext(Dispatchers.IO) {
         try {
-            val url = URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=media")
-            var conn = openConnection(url, "POST", "application/octet-stream", doOutput = true)
+            val escapedName = fileName.replace("\\", "\\\\").replace("'", "\\'")
+            val query = "'$parentId' in parents and name = '$escapedName' and mimeType != '$folderMime' and trashed = false"
+            val encodedQuery = URLEncoder.encode(query, "UTF-8")
+            val url = URL("https://www.googleapis.com/drive/v3/files?q=$encodedQuery&fields=files(id)&pageSize=1")
+            var conn = openConnection(url, "GET")
             if (conn.responseCode == 401) {
                 refreshToken()
-                conn = openConnection(url, "POST", "application/octet-stream", doOutput = true)
+                conn = openConnection(url, "GET")
             }
-            conn.outputStream
+            if (conn.responseCode == 200) {
+                val response = conn.inputStream.bufferedReader().use { it.readText() }
+                val files = JSONObject(response).optJSONArray("files")
+                if (files != null && files.length() > 0) {
+                    return@withContext files.getJSONObject(0).optString("id")
+                }
+            }
+            null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private suspend fun createZeroByteFile(parentId: String, fileName: String, mimeType: String): OutputStream? = withContext(Dispatchers.IO) {
+        try {
+            val url = URL("https://www.googleapis.com/drive/v3/files")
+            val body = JSONObject().apply {
+                put("name", fileName)
+                put("mimeType", mimeType)
+                put("parents", org.json.JSONArray().put(parentId))
+            }
+
+            var conn = openConnection(url, "POST", "application/json; charset=UTF-8", doOutput = true)
+            conn.outputStream.bufferedWriter().use { it.write(body.toString()) }
+
+            if (conn.responseCode == 401) {
+                refreshToken()
+                conn = openConnection(url, "POST", "application/json; charset=UTF-8", doOutput = true)
+                conn.outputStream.bufferedWriter().use { it.write(body.toString()) }
+            }
+
+            val ok = conn.responseCode in 200..299
+            conn.disconnect()
+            if (ok) {
+                object : OutputStream() {
+                    override fun write(b: Int) {}
+                    override fun write(b: ByteArray, off: Int, len: Int) {}
+                }
+            } else {
+                null
+            }
         } catch (e: Exception) {
             e.printStackTrace()
             null
         }
+    }
+
+    private suspend fun openDirectResumableStream(
+        parentId: String,
+        fileName: String,
+        mimeType: String,
+        size: Long
+    ): OutputStream? = withContext(Dispatchers.IO) {
+        try {
+            val initUrl = URL("https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable")
+            val metadata = JSONObject().apply {
+                put("name", fileName)
+                put("parents", org.json.JSONArray().put(parentId))
+            }
+
+            var initConn = openConnection(initUrl, "POST", "application/json; charset=UTF-8", doOutput = true).apply {
+                setRequestProperty("X-Upload-Content-Type", mimeType)
+                setRequestProperty("X-Upload-Content-Length", size.toString())
+            }
+            initConn.outputStream.bufferedWriter().use { it.write(metadata.toString()) }
+
+            if (initConn.responseCode == 401) {
+                refreshToken()
+                initConn = openConnection(initUrl, "POST", "application/json; charset=UTF-8", doOutput = true).apply {
+                    setRequestProperty("X-Upload-Content-Type", mimeType)
+                    setRequestProperty("X-Upload-Content-Length", size.toString())
+                }
+                initConn.outputStream.bufferedWriter().use { it.write(metadata.toString()) }
+            }
+
+            if (initConn.responseCode !in 200..299) {
+                initConn.disconnect()
+                return@withContext null
+            }
+
+            val sessionUrl = initConn.getHeaderField("Location")
+            initConn.disconnect()
+            if (sessionUrl.isNullOrBlank()) {
+                return@withContext null
+            }
+
+            val putUrl = URL(sessionUrl)
+            val putConn = (putUrl.openConnection() as HttpURLConnection).apply {
+                requestMethod = "PUT"
+                doOutput = true
+                setRequestProperty("Content-Type", mimeType)
+                setRequestProperty("Content-Range", "bytes 0-${size - 1}/$size")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+                    setFixedLengthStreamingMode(size)
+                } else {
+                    setFixedLengthStreamingMode(size.toInt())
+                }
+                connectTimeout = 30000
+                readTimeout = 60000
+            }
+
+            val rawOut = putConn.outputStream
+
+            object : OutputStream() {
+                private var isClosed = false
+
+                override fun write(b: Int) {
+                    rawOut.write(b)
+                }
+
+                override fun write(b: ByteArray, off: Int, len: Int) {
+                    rawOut.write(b, off, len)
+                }
+
+                override fun flush() {
+                    rawOut.flush()
+                }
+
+                override fun close() {
+                    if (isClosed) return
+                    isClosed = true
+                    try {
+                        rawOut.close()
+                        val code = putConn.responseCode
+                        if (code !in 200..299) {
+                            val err = try {
+                                putConn.errorStream?.bufferedReader()?.use { it.readText() } ?: ""
+                            } catch (_: Exception) { "" }
+                            throw IOException("Google Drive upload failed with HTTP $code: $err")
+                        }
+                    } finally {
+                        putConn.disconnect()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    private suspend fun uploadTempFileToDrive(
+        parentId: String,
+        fileName: String,
+        mimeType: String,
+        file: File,
+        size: Long
+    ) = withContext(Dispatchers.IO) {
+        val stream = openDirectResumableStream(parentId, fileName, mimeType, size)
+            ?: throw IOException("Failed to open Drive upload stream for temp file")
+        stream.use { out ->
+            FileInputStream(file).use { input ->
+                val buf = ByteArray(64 * 1024)
+                var read: Int
+                while (input.read(buf).also { read = it } > 0) {
+                    out.write(buf, 0, read)
+                }
+            }
+        }
+    }
+
+    private suspend fun openBufferedTempStream(
+        parentId: String,
+        fileName: String,
+        mimeType: String
+    ): OutputStream? = withContext(Dispatchers.IO) {
+        try {
+            val cacheDir = context?.cacheDir ?: File(System.getProperty("java.io.tmpdir") ?: "/tmp")
+            val tempFile = File.createTempFile("drive_up_", ".tmp", cacheDir)
+            val fileOut = FileOutputStream(tempFile)
+
+            object : OutputStream() {
+                private var isClosed = false
+
+                override fun write(b: Int) = fileOut.write(b)
+                override fun write(b: ByteArray, off: Int, len: Int) = fileOut.write(b, off, len)
+                override fun flush() = fileOut.flush()
+
+                override fun close() {
+                    if (isClosed) return
+                    isClosed = true
+                    fileOut.close()
+                    try {
+                        val fileSize = tempFile.length()
+                        if (fileSize == 0L) {
+                            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                                createZeroByteFile(parentId, fileName, mimeType)
+                            }
+                        } else {
+                            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                                uploadTempFileToDrive(parentId, fileName, mimeType, tempFile, fileSize)
+                            }
+                        }
+                    } finally {
+                        tempFile.delete()
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    override suspend fun openOutputStream(path: String, size: Long): OutputStream? = withContext(Dispatchers.IO) {
+        val cleanPath = path.trim().removePrefix("/")
+        val (parentPart, fileName) = if (cleanPath.contains('/')) {
+            cleanPath.substringBeforeLast('/') to cleanPath.substringAfterLast('/')
+        } else {
+            "root" to cleanPath
+        }
+
+        val parentId = resolveFolderId(parentPart)
+
+        // Delete existing non-folder file with the same name if present to overwrite cleanly
+        findExistingFileId(parentId, fileName)?.let { existingId ->
+            try {
+                val delUrl = URL("https://www.googleapis.com/drive/v3/files/$existingId")
+                var delConn = openConnection(delUrl, "DELETE")
+                if (delConn.responseCode == 401) {
+                    refreshToken()
+                    delConn = openConnection(delUrl, "DELETE")
+                }
+                delConn.responseCode
+                delConn.disconnect()
+            } catch (_: Exception) {}
+        }
+
+        val ext = fileName.substringAfterLast('.', "")
+        val mimeType = if (ext.isNotEmpty()) {
+            MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase())
+                ?: "application/octet-stream"
+        } else {
+            "application/octet-stream"
+        }
+
+        if (size == 0L) {
+            return@withContext createZeroByteFile(parentId, fileName, mimeType)
+        }
+
+        if (size > 0L) {
+            return@withContext openDirectResumableStream(parentId, fileName, mimeType, size)
+        }
+
+        return@withContext openBufferedTempStream(parentId, fileName, mimeType)
     }
 
     override suspend fun exists(path: String): Boolean = withContext(Dispatchers.IO) {

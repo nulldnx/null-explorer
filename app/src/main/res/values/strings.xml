@@ -51,8 +51,6 @@
     <string name="apk_extract_failed">Failed to extract APK</string>
     <string name="no_apps_found">No applications found</string>
     <string name="badge_system">System</string>
-    <string name="sort_by_name">Sort by Name</string>
-    <string name="sort_by_size">Sort by Size</string>
 
     <!-- Remote Cache -->
     <string name="downloading">Downloading…</string>

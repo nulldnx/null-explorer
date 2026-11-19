@@ -42,8 +42,15 @@ object TransferManager {
                         buffer = buffer
                     )
                 } else {
+                    val actualSize = if (item.size > 0L) {
+                        item.size
+                    } else if (state.sourceBackend.type == com.nulldnx.explorer.model.StorageBackendType.LOCAL) {
+                        java.io.File(item.path).let { if (it.exists()) it.length() else 0L }
+                    } else {
+                        item.size
+                    }
                     val inStream = state.sourceBackend.openInputStream(item.path)
-                    val outStream = targetBackend.openOutputStream(targetPath)
+                    val outStream = targetBackend.openOutputStream(targetPath, actualSize)
 
                     if (inStream != null && outStream != null) {
                         inStream.use { input ->
@@ -61,7 +68,7 @@ object TransferManager {
                     }
                 }
 
-                if (state.isCut) {
+                if (state.isCut && successAll) {
                     state.sourceBackend.delete(item)
                 }
             } catch (e: Exception) {
@@ -90,8 +97,15 @@ object TransferManager {
                 targetBackend.createFolder(targetDirPath, child.name)
                 copyDirectoryRecursive(sourceBackend, child.path, targetBackend, childTargetPath, buffer)
             } else {
+                val actualSize = if (child.size > 0L) {
+                    child.size
+                } else if (sourceBackend.type == com.nulldnx.explorer.model.StorageBackendType.LOCAL) {
+                    java.io.File(child.path).let { if (it.exists()) it.length() else 0L }
+                } else {
+                    child.size
+                }
                 val input = sourceBackend.openInputStream(child.path)
-                val output = targetBackend.openOutputStream(childTargetPath)
+                val output = targetBackend.openOutputStream(childTargetPath, actualSize)
                 if (input != null && output != null) {
                     input.use { inS ->
                         output.use { outS ->

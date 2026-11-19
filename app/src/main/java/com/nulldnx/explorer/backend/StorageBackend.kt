@@ -15,7 +15,7 @@ interface StorageBackend {
     suspend fun delete(item: StorageItem): Boolean
     suspend fun rename(item: StorageItem, newName: String): Boolean
     suspend fun openInputStream(path: String): InputStream?
-    suspend fun openOutputStream(path: String): OutputStream?
+    suspend fun openOutputStream(path: String, size: Long = -1L): OutputStream?
     suspend fun exists(path: String): Boolean
     suspend fun disconnect() {}
 

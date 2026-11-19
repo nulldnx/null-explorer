@@ -145,7 +145,7 @@ class FtpStorageBackend(
         }
     }
 
-    override suspend fun openOutputStream(path: String): OutputStream? = withContext(Dispatchers.IO) {
+    override suspend fun openOutputStream(path: String, size: Long): OutputStream? = withContext(Dispatchers.IO) {
         try {
             val ftp = getConnectedClient()
             ftp.storeFileStream(path)

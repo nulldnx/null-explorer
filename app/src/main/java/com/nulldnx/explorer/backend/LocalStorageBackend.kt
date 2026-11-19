@@ -66,7 +66,7 @@ class LocalStorageBackend(
         FileInputStream(File(path))
     }
 
-    override suspend fun openOutputStream(path: String): OutputStream = withContext(Dispatchers.IO) {
+    override suspend fun openOutputStream(path: String, size: Long): OutputStream = withContext(Dispatchers.IO) {
         val file = File(path)
         file.parentFile?.mkdirs()
         FileOutputStream(file)

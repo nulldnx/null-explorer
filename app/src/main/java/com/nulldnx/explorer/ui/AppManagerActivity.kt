@@ -30,7 +30,6 @@ class AppManagerActivity : AppCompatActivity() {
     private var allApps: List<AppItem> = emptyList()
     private var currentFilter: AppFilter = AppFilter.USER
     private var searchQuery: String = ""
-    private var sortByDescendingSize: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -82,10 +81,6 @@ class AppManagerActivity : AppCompatActivity() {
             }
         })
 
-        binding.btnSort.setOnClickListener { view ->
-            showSortMenu(view)
-        }
-
         binding.chipGroupFilter.setOnCheckedStateChangeListener { _, checkedIds ->
             currentFilter = when {
                 checkedIds.contains(R.id.chipUser) -> AppFilter.USER
@@ -117,28 +112,6 @@ class AppManagerActivity : AppCompatActivity() {
     private fun hideKeyboard() {
         val imm = getSystemService(INPUT_METHOD_SERVICE) as? InputMethodManager
         imm?.hideSoftInputFromWindow(binding.etSearchApp.windowToken, 0)
-    }
-
-    private fun showSortMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(0, 1, 0, R.string.sort_by_name)
-        popup.menu.add(0, 2, 1, R.string.sort_by_size)
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> {
-                    sortByDescendingSize = false
-                    applyFilterAndSearch()
-                    true
-                }
-                2 -> {
-                    sortByDescendingSize = true
-                    applyFilterAndSearch()
-                    true
-                }
-                else -> false
-            }
-        }
-        popup.show()
     }
 
     private fun loadApps(isInitial: Boolean) {
@@ -179,11 +152,7 @@ class AppManagerActivity : AppCompatActivity() {
             }
         }
 
-        filtered = if (sortByDescendingSize) {
-            filtered.sortedByDescending { it.apkSize }
-        } else {
-            filtered.sortedBy { it.label.lowercase() }
-        }
+        filtered = filtered.sortedBy { it.label.lowercase() }
 
         adapter.submitList(filtered)
         binding.layoutEmpty.visibility = if (filtered.isEmpty()) View.VISIBLE else View.GONE
