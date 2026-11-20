@@ -7,6 +7,7 @@ import android.app.Activity
 import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -631,10 +632,16 @@ class MainActivity : AppCompatActivity() {
             // Prefer null-music for audio files if installed
             val audioExts = setOf("mp3", "m4a", "aac", "flac", "ogg", "opus", "wav")
             if (file.extension.lowercase() in audioExts) {
-                val musicIntent = Intent(intent).setPackage("com.nulldnx.music")
-                if (musicIntent.resolveActivity(packageManager) != null) {
+                try {
+                    val musicIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, mime)
+                        component = ComponentName("com.nulldnx.music", "com.nulldnx.music.ui.ExternalPlayerActivity")
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
                     startActivity(musicIntent)
                     return
+                } catch (_: Exception) {
+                    // Fall back to chooser if null-music is not installed
                 }
             }
 
@@ -988,6 +995,13 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
+    private fun isFileNameWithExtension(name: String): Boolean {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return false
+        val lastDot = trimmed.lastIndexOf('.')
+        return lastDot >= 0 && lastDot < trimmed.length - 1
+    }
+
     private fun showNewFolderDialog() {
         if (!checkRemoteNetworkAvailable()) return
         val dialog = Dialog(this)
@@ -995,21 +1009,57 @@ class MainActivity : AppCompatActivity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         val et = dialog.findViewById<EditText>(R.id.etFolderName)
+        val tvIndicator = dialog.findViewById<TextView>(R.id.tvItemTypeIndicator)
         val btnCancel = dialog.findViewById<Button>(R.id.btnCancel)
         val btnConfirm = dialog.findViewById<Button>(R.id.btnConfirm)
+
+        fun updateTypePreview(rawInput: String) {
+            val name = rawInput.trim()
+            if (name.isEmpty()) {
+                tvIndicator?.text = "Tip: Name with extension (.txt) creates a file; without creates a folder"
+                btnConfirm?.text = "Create"
+                return
+            }
+            if (isFileNameWithExtension(name)) {
+                val ext = name.substringAfterLast('.', "")
+                tvIndicator?.text = "📄 File: $name (.$ext)"
+                btnConfirm?.text = "Create File"
+            } else {
+                tvIndicator?.text = "📁 Folder: $name"
+                btnConfirm?.text = "Create Folder"
+            }
+        }
+
+        et.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                updateTypePreview(s?.toString() ?: "")
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+
+        updateTypePreview("")
 
         btnCancel.setOnClickListener { dialog.dismiss() }
         btnConfirm.setOnClickListener {
             val name = et.text.toString().trim()
             if (name.isNotEmpty()) {
+                val isFile = isFileNameWithExtension(name)
                 lifecycleScope.launch {
                     try {
-                        val ok = currentBackend.createFolder(currentPath, name)
+                        val ok = if (isFile) {
+                            currentBackend.createFile(currentPath, name)
+                        } else {
+                            currentBackend.createFolder(currentPath, name)
+                        }
                         dialog.dismiss()
                         if (ok) {
                             loadDirectory(currentPath)
+                            val successMsg = if (isFile) "File created: $name" else "Folder created: $name"
+                            Toast.makeText(this@MainActivity, successMsg, Toast.LENGTH_SHORT).show()
                         } else {
-                            Toast.makeText(this@MainActivity, "Could not create folder", Toast.LENGTH_SHORT).show()
+                            val failMsg = if (isFile) "Could not create file" else "Could not create folder"
+                            Toast.makeText(this@MainActivity, failMsg, Toast.LENGTH_SHORT).show()
                         }
                     } catch (e: Exception) {
                         dialog.dismiss()

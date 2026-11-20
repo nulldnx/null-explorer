@@ -12,6 +12,20 @@ interface StorageBackend {
 
     suspend fun listFiles(path: String, showHidden: Boolean = false): List<StorageItem>
     suspend fun createFolder(parentPath: String, folderName: String): Boolean
+    suspend fun createFile(parentPath: String, fileName: String): Boolean {
+        val targetPath = if (parentPath.endsWith("/")) "$parentPath$fileName" else "$parentPath/$fileName"
+        return try {
+            val os = openOutputStream(targetPath, 0L)
+            if (os != null) {
+                os.close()
+                true
+            } else {
+                false
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
     suspend fun delete(item: StorageItem): Boolean
     suspend fun rename(item: StorageItem, newName: String): Boolean
     suspend fun openInputStream(path: String): InputStream?

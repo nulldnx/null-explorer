@@ -7,9 +7,10 @@
     android:background="@drawable/bg_dialog_card">
 
     <TextView
+        android:id="@+id/tvDialogTitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/menu_new_folder"
+        android:text="New file or folder"
         android:textSize="18sp"
         android:textStyle="bold"
         android:textColor="@color/light_text_primary" />
@@ -19,11 +20,20 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:hint="Folder name"
+        android:hint="Name (e.g. app.txt or Folder)"
         android:textColor="@color/light_text_primary"
         android:textColorHint="@color/light_text_secondary"
         android:singleLine="true"
         android:inputType="text" />
+
+    <TextView
+        android:id="@+id/tvItemTypeIndicator"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textSize="12sp"
+        android:textColor="@color/light_text_secondary"
+        android:text="Tip: Include extension (.txt) for file, or none for folder" />
 
     <LinearLayout
         android:layout_width="match_parent"

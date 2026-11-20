@@ -46,6 +46,11 @@ class LocalStorageBackend(
         if (target.exists()) false else target.mkdirs()
     }
 
+    override suspend fun createFile(parentPath: String, fileName: String): Boolean = withContext(Dispatchers.IO) {
+        val target = File(parentPath, fileName)
+        if (target.exists()) false else target.createNewFile()
+    }
+
     override suspend fun delete(item: StorageItem): Boolean = withContext(Dispatchers.IO) {
         val file = File(item.path)
         if (!file.exists()) return@withContext true

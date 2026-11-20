@@ -106,6 +106,24 @@ class FtpStorageBackend(
         }
     }
 
+    override suspend fun createFile(parentPath: String, fileName: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val ftp = getConnectedClient()
+            val target = if (parentPath.endsWith("/")) "$parentPath$fileName" else "$parentPath/$fileName"
+            val os = ftp.storeFileStream(target)
+            if (os != null) {
+                os.close()
+                ftp.completePendingCommand()
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
     override suspend fun delete(item: StorageItem): Boolean = withContext(Dispatchers.IO) {
         try {
             val ftp = getConnectedClient()

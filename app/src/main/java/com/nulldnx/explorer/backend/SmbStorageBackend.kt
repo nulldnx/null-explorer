@@ -141,6 +141,27 @@ class SmbStorageBackend(
         }
     }
 
+    override suspend fun createFile(parentPath: String, fileName: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val share = getConnectedShare()
+            val p = toSmbPath(parentPath)
+            val target = if (p.isEmpty()) fileName else "$p\\$fileName"
+            val file = share.openFile(
+                target,
+                EnumSet.of(AccessMask.GENERIC_WRITE),
+                null,
+                SMB2ShareAccess.ALL,
+                SMB2CreateDisposition.FILE_CREATE,
+                null
+            )
+            file.close()
+            true
+        } catch (e: Exception) {
+            if (isConnectionResetOrClosed(e)) disconnect()
+            false
+        }
+    }
+
     override suspend fun delete(item: StorageItem): Boolean = withContext(Dispatchers.IO) {
         try {
             val share = getConnectedShare()

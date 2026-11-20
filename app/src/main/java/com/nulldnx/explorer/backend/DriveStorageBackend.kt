@@ -285,6 +285,29 @@ class DriveStorageBackend(
         }
     }
 
+    override suspend fun createFile(parentPath: String, fileName: String): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val parentId = resolveFolderId(parentPath)
+            val ext = fileName.substringAfterLast('.', "")
+            val mimeType = if (ext.isNotEmpty()) {
+                android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext.lowercase())
+                    ?: "application/octet-stream"
+            } else {
+                "application/octet-stream"
+            }
+            val os = createZeroByteFile(parentId, fileName, mimeType)
+            if (os != null) {
+                os.close()
+                true
+            } else {
+                false
+            }
+        } catch (e: Exception) {
+            e.printStackTrace()
+            false
+        }
+    }
+
     override suspend fun delete(item: StorageItem): Boolean = withContext(Dispatchers.IO) {
         try {
             val url = URL("https://www.googleapis.com/drive/v3/files/${item.path}")
