@@ -20,7 +20,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:hint="Name (e.g. app.txt or Folder)"
+        android:hint="Name (e.g. app.txt, app, app.ts/)"
         android:textColor="@color/light_text_primary"
         android:textColorHint="@color/light_text_secondary"
         android:singleLine="true"
@@ -33,7 +33,7 @@
         android:layout_marginTop="6dp"
         android:textSize="12sp"
         android:textColor="@color/light_text_secondary"
-        android:text="Tip: Include extension (.txt) for file, or none for folder" />
+        android:text="Tip: End with / for folder (app.ts/), with extension for file (app.ts)" />
 
     <LinearLayout
         android:layout_width="match_parent"

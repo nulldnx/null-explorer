@@ -995,11 +995,28 @@ class MainActivity : AppCompatActivity() {
         return true
     }
 
-    private fun isFileNameWithExtension(name: String): Boolean {
-        val trimmed = name.trim()
-        if (trimmed.isEmpty()) return false
+    data class CreationTarget(
+        val name: String,
+        val isFile: Boolean
+    )
+
+    private fun parseCreationTarget(rawInput: String): CreationTarget? {
+        val trimmed = rawInput.trim()
+        if (trimmed.isEmpty()) return null
+
+        // Rule 1: Trailing slash explicitly forces FOLDER (Oil.nvim style, e.g. "app.ts/", "app/")
+        if (trimmed.endsWith("/")) {
+            val folderName = trimmed.trimEnd('/').trim()
+            if (folderName.isEmpty()) return null
+            return CreationTarget(name = folderName, isFile = false)
+        }
+
+        // Rule 2: If no trailing slash, check if it has a file extension
+        // e.g. "app.ts", "notes.txt", "data.json" -> File
+        // e.g. "app", "documents", "my-folder" -> Folder
         val lastDot = trimmed.lastIndexOf('.')
-        return lastDot >= 0 && lastDot < trimmed.length - 1
+        val isFile = lastDot >= 0 && lastDot < trimmed.length - 1
+        return CreationTarget(name = trimmed, isFile = isFile)
     }
 
     private fun showNewFolderDialog() {
@@ -1014,18 +1031,18 @@ class MainActivity : AppCompatActivity() {
         val btnConfirm = dialog.findViewById<Button>(R.id.btnConfirm)
 
         fun updateTypePreview(rawInput: String) {
-            val name = rawInput.trim()
-            if (name.isEmpty()) {
-                tvIndicator?.text = "Tip: Name with extension (.txt) creates a file; without creates a folder"
+            val target = parseCreationTarget(rawInput)
+            if (target == null) {
+                tvIndicator?.text = "Tip: End with / for folder (app.ts/), with extension for file (app.ts), or none for folder"
                 btnConfirm?.text = "Create"
                 return
             }
-            if (isFileNameWithExtension(name)) {
-                val ext = name.substringAfterLast('.', "")
-                tvIndicator?.text = "📄 File: $name (.$ext)"
+            if (target.isFile) {
+                val ext = target.name.substringAfterLast('.', "")
+                tvIndicator?.text = "📄 File: ${target.name} (.$ext)"
                 btnConfirm?.text = "Create File"
             } else {
-                tvIndicator?.text = "📁 Folder: $name"
+                tvIndicator?.text = "📁 Folder: ${target.name}"
                 btnConfirm?.text = "Create Folder"
             }
         }
@@ -1042,23 +1059,22 @@ class MainActivity : AppCompatActivity() {
 
         btnCancel.setOnClickListener { dialog.dismiss() }
         btnConfirm.setOnClickListener {
-            val name = et.text.toString().trim()
-            if (name.isNotEmpty()) {
-                val isFile = isFileNameWithExtension(name)
+            val target = parseCreationTarget(et.text.toString())
+            if (target != null && target.name.isNotEmpty()) {
                 lifecycleScope.launch {
                     try {
-                        val ok = if (isFile) {
-                            currentBackend.createFile(currentPath, name)
+                        val ok = if (target.isFile) {
+                            currentBackend.createFile(currentPath, target.name)
                         } else {
-                            currentBackend.createFolder(currentPath, name)
+                            currentBackend.createFolder(currentPath, target.name)
                         }
                         dialog.dismiss()
                         if (ok) {
                             loadDirectory(currentPath)
-                            val successMsg = if (isFile) "File created: $name" else "Folder created: $name"
+                            val successMsg = if (target.isFile) "File created: ${target.name}" else "Folder created: ${target.name}"
                             Toast.makeText(this@MainActivity, successMsg, Toast.LENGTH_SHORT).show()
                         } else {
-                            val failMsg = if (isFile) "Could not create file" else "Could not create folder"
+                            val failMsg = if (target.isFile) "Could not create file" else "Could not create folder"
                             Toast.makeText(this@MainActivity, failMsg, Toast.LENGTH_SHORT).show()
                         }
                     } catch (e: Exception) {
