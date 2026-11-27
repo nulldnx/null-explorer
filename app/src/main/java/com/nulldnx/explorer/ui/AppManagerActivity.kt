@@ -1,6 +1,7 @@
 package com.nulldnx.explorer.ui
 
 import android.app.Dialog
+import android.content.res.Configuration
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -10,7 +11,7 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.GridLayoutManager
 import com.nulldnx.explorer.R
 import com.nulldnx.explorer.data.AppManager
 import com.nulldnx.explorer.databinding.ActivityAppManagerBinding
@@ -51,10 +52,11 @@ class AppManagerActivity : AppCompatActivity() {
 
     private fun setupRecyclerView() {
         adapter = AppListAdapter(
-            onAppClick = { app -> showAppActionsDialog(app) },
-            onAppMoreClick = { app -> showAppActionsDialog(app) }
+            onAppClick = { app -> showAppActionsDialog(app) }
         )
-        binding.rvApps.layoutManager = LinearLayoutManager(this)
+        val isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        val spanCount = if (isLandscape) 5 else 3
+        binding.rvApps.layoutManager = GridLayoutManager(this, spanCount)
         binding.rvApps.adapter = adapter
         binding.rvApps.setHasFixedSize(true)
     }

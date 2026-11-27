@@ -11,8 +11,7 @@ import com.nulldnx.explorer.databinding.ItemAppListBinding
 import com.nulldnx.explorer.model.AppItem
 
 class AppListAdapter(
-    private val onAppClick: (AppItem) -> Unit,
-    private val onAppMoreClick: (AppItem) -> Unit
+    private val onAppClick: (AppItem) -> Unit
 ) : ListAdapter<AppItem, AppListAdapter.AppViewHolder>(DiffCallback) {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): AppViewHolder {
@@ -33,8 +32,7 @@ class AppListAdapter(
 
         fun bind(item: AppItem) {
             binding.tvAppName.text = item.label
-            binding.tvAppPackage.text = item.packageName
-            binding.tvAppDetails.text = "v${item.versionName} • ${item.apkSizeFormatted}"
+            binding.tvAppDetails.text = item.apkSizeFormatted
 
             if (item.isSystemApp) {
                 binding.tvSystemBadge.visibility = View.VISIBLE
@@ -50,10 +48,6 @@ class AppListAdapter(
 
             binding.root.setOnClickListener {
                 onAppClick(item)
-            }
-
-            binding.btnMore.setOnClickListener {
-                onAppMoreClick(item)
             }
         }
     }

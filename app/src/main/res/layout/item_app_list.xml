@@ -1,103 +1,79 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
-    android:id="@+id/cardApp"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginStart="12dp"
-    android:layout_marginEnd="12dp"
-    android:layout_marginTop="4dp"
-    android:layout_marginBottom="4dp"
-    android:background="@drawable/bg_grid_card"
-    android:gravity="center_vertical"
-    android:orientation="horizontal"
-    android:paddingStart="12dp"
-    android:paddingTop="10dp"
-    android:paddingEnd="8dp"
-    android:paddingBottom="10dp">
-
-    <ImageView
-        android:id="@+id/ivAppIcon"
-        android:layout_width="44dp"
-        android:layout_height="44dp"
-        app:srcCompat="@drawable/ic_apk"
-        tools:ignore="ContentDescription" />
+    android:padding="4dp">
 
     <LinearLayout
-        android:layout_width="0dp"
+        android:id="@+id/cardApp"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginStart="14dp"
-        android:layout_marginEnd="8dp"
-        android:layout_weight="1"
-        android:orientation="vertical">
+        android:background="@drawable/bg_grid_card"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:padding="10dp">
 
-        <LinearLayout
+        <RelativeLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:layout_height="wrap_content">
 
-            <TextView
-                android:id="@+id/tvAppName"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="?attr/explorerTextPrimary"
-                android:textSize="15sp"
-                tools:text="WhatsApp" />
+            <ImageView
+                android:id="@+id/ivAppIcon"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:layout_centerHorizontal="true"
+                app:srcCompat="@drawable/ic_apk"
+                tools:ignore="ContentDescription" />
 
             <TextView
                 android:id="@+id/tvSystemBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_alignParentTop="true"
+                android:layout_alignParentEnd="true"
                 android:background="@drawable/bg_chip"
-                android:paddingStart="6dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="6dp"
-                android:paddingBottom="2dp"
+                android:paddingStart="4dp"
+                android:paddingTop="1dp"
+                android:paddingEnd="4dp"
+                android:paddingBottom="1dp"
                 android:text="@string/badge_system"
                 android:textColor="?attr/explorerAccent"
-                android:textSize="10sp"
+                android:textSize="8sp"
                 android:textStyle="bold"
                 android:visibility="gone"
+                tools:ignore="SmallSp"
                 tools:visibility="visible" />
-        </LinearLayout>
+        </RelativeLayout>
 
         <TextView
-            android:id="@+id/tvAppPackage"
+            android:id="@+id/tvAppName"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
+            android:layout_marginTop="8dp"
             android:ellipsize="end"
-            android:fontFamily="monospace"
-            android:maxLines="1"
-            android:textColor="?attr/explorerTextSecondary"
-            android:textSize="11sp"
-            tools:text="com.whatsapp" />
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:lines="1"
+            android:singleLine="true"
+            android:textColor="?attr/explorerTextPrimary"
+            android:textSize="13sp"
+            tools:text="WhatsApp" />
 
         <TextView
             android:id="@+id/tvAppDetails"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
+            android:layout_marginTop="3dp"
             android:ellipsize="end"
-            android:maxLines="1"
+            android:gravity="center"
+            android:lines="1"
+            android:singleLine="true"
             android:textColor="?attr/explorerTextSecondary"
-            android:textSize="12sp"
-            tools:text="v2.24.1 • 65.4 MB" />
+            android:textSize="11sp"
+            tools:text="65.4 MB" />
+
     </LinearLayout>
 
-    <ImageButton
-        android:id="@+id/btnMore"
-        android:layout_width="38dp"
-        android:layout_height="38dp"
-        android:background="?attr/selectableItemBackgroundBorderless"
-        app:srcCompat="@drawable/ic_more_vert"
-        tools:ignore="ContentDescription" />
-
-</LinearLayout>
+</FrameLayout>
