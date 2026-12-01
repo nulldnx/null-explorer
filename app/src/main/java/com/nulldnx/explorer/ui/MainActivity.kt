@@ -8,6 +8,7 @@ import android.app.Dialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
@@ -19,6 +20,7 @@ import android.os.Environment
 import android.os.StatFs
 import android.os.VibrationEffect
 import android.os.Vibrator
+import android.provider.MediaStore
 import android.provider.Settings
 import android.text.Editable
 import android.text.TextWatcher
@@ -861,28 +863,60 @@ class MainActivity : AppCompatActivity() {
 
     private fun returnPickedFiles(files: List<File>) {
         if (files.isEmpty()) return
-        try {
-            val uris = files.map { file ->
-                FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            }
-            val resultIntent = Intent().apply {
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                if (uris.size == 1) {
-                    setDataAndType(uris.first(), getMimeType(files.first().extension))
-                } else {
+        lifecycleScope.launch {
+            try {
+                val uris = withContext(Dispatchers.IO) {
+                    files.map { resolvePickerUri(it) }
+                }
+                val caller = callingPackage
+                if (caller != null) {
+                    for (uri in uris) {
+                        try {
+                            grantUriPermission(caller, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        } catch (_: Exception) {}
+                    }
+                }
+                val resultIntent = Intent().apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     data = uris.first()
-                    val clip = android.content.ClipData.newUri(contentResolver, "Picked files", uris.first())
+                    val clip = ClipData.newUri(contentResolver, "Picked files", uris.first())
                     for (i in 1 until uris.size) {
-                        clip.addItem(android.content.ClipData.Item(uris[i]))
+                        clip.addItem(ClipData.Item(uris[i]))
                     }
                     clipData = clip
                 }
+                setResult(Activity.RESULT_OK, resultIntent)
+                finish()
+            } catch (e: Exception) {
+                Toast.makeText(this@MainActivity, "Cannot select file: ${e.message}", Toast.LENGTH_SHORT).show()
             }
-            setResult(Activity.RESULT_OK, resultIntent)
-            finish()
-        } catch (e: Exception) {
-            Toast.makeText(this, "Cannot select file: ${e.message}", Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun resolvePickerUri(file: File): Uri {
+        val mime = getMimeType(file.extension)
+        val collection: Uri? = when {
+            mime.startsWith("image/") -> MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+            mime.startsWith("video/") -> MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+            mime.startsWith("audio/") -> MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+            else -> null
+        }
+
+        if (collection != null) {
+            try {
+                val projection = arrayOf(MediaStore.MediaColumns._ID)
+                val selection = "${MediaStore.MediaColumns.DATA} = ?"
+                val selectionArgs = arrayOf(file.absolutePath)
+                contentResolver.query(collection, projection, selection, selectionArgs, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val id = cursor.getLong(0)
+                        return ContentUris.withAppendedId(collection, id)
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+
+        return FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
     }
 
     private fun handleIncomingShare(intent: Intent?) {
