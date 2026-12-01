@@ -97,6 +97,8 @@ class MainActivity : AppCompatActivity() {
 
     private var pendingDriveAccount: String? = null
     private var incomingSharedItems: List<IncomingSharedItem> = emptyList()
+    private var isPickerMode: Boolean = false
+    private var pickerAllowMultiple: Boolean = false
 
     private val driveAccountPickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -143,13 +145,13 @@ class MainActivity : AppCompatActivity() {
         setupBackHandler()
 
         checkAndRequestStoragePermissions()
-        handleIncomingShare(intent)
+        handleIncomingIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        handleIncomingShare(intent)
+        handleIncomingIntent(intent)
     }
 
     private fun setupViews() {
@@ -279,14 +281,27 @@ class MainActivity : AppCompatActivity() {
             updatePasteBar()
         }
 
-        // Save Incoming Share Bar
+        // Save Incoming Share / Picker Confirm Bar
         binding.btnSaveIncoming.setOnClickListener {
-            executeSaveIncoming()
+            if (isPickerMode && adapter.selectedItems.isNotEmpty()) {
+                val selectedFiles = adapter.selectedItems.filter { !it.isDirectory }
+                if (selectedFiles.isNotEmpty()) {
+                    pickStorageItems(selectedFiles)
+                } else {
+                    Toast.makeText(this, "Select at least one file", Toast.LENGTH_SHORT).show()
+                }
+            } else {
+                executeSaveIncoming()
+            }
         }
 
         binding.btnCancelSaveIncoming.setOnClickListener {
-            incomingSharedItems = emptyList()
-            updateSaveIncomingBar()
+            if (isPickerMode && adapter.isSelectionMode) {
+                adapter.clearSelection()
+            } else {
+                incomingSharedItems = emptyList()
+                updateSaveIncomingBar()
+            }
         }
     }
 
@@ -589,6 +604,8 @@ class MainActivity : AppCompatActivity() {
     private fun handleItemClick(item: StorageItem) {
         if (item.isDirectory) {
             loadDirectory(item.path)
+        } else if (isPickerMode) {
+            pickStorageItems(listOf(item))
         } else {
             val ext = item.extension
             if (ext == "zip" || ext == "tar" || ext == "gz" || ext == "tgz") {
@@ -676,10 +693,13 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun downloadAndOpenFile(item: StorageItem) {
+    private fun downloadAndOpenFile(
+        item: StorageItem,
+        onDownloaded: (File) -> Unit = { launchFileIntent(it) }
+    ) {
         val alreadyCached = RemoteCacheManager.getCachedFile(this, item)
         if (alreadyCached != null) {
-            launchFileIntent(alreadyCached)
+            onDownloaded(alreadyCached)
             return
         }
 
@@ -712,7 +732,7 @@ class MainActivity : AppCompatActivity() {
                 progressDialog.dismiss()
                 if (cachedFile != null) {
                     adapter.notifyDataSetChanged()
-                    launchFileIntent(cachedFile)
+                    onDownloaded(cachedFile)
                 } else {
                     Toast.makeText(this@MainActivity, R.string.error_downloading, Toast.LENGTH_SHORT).show()
                 }
@@ -733,9 +753,22 @@ class MainActivity : AppCompatActivity() {
             binding.topBar.visibility = View.GONE
             binding.actionModeBar.visibility = View.VISIBLE
             binding.tvSelectedCount.text = "$selectedCount selected"
+            if (isPickerMode) {
+                val fileCount = adapter.selectedItems.count { !it.isDirectory }
+                if (fileCount > 0) {
+                    binding.layoutSaveIncoming.visibility = View.VISIBLE
+                    binding.layoutPaste.visibility = View.GONE
+                    binding.btnSaveIncoming.text = "Select ($fileCount)"
+                } else {
+                    binding.layoutSaveIncoming.visibility = View.GONE
+                }
+            }
         } else {
             binding.actionModeBar.visibility = View.GONE
             binding.topBar.visibility = View.VISIBLE
+            if (isPickerMode && incomingSharedItems.isEmpty()) {
+                binding.layoutSaveIncoming.visibility = View.GONE
+            }
         }
     }
 
@@ -767,6 +800,88 @@ class MainActivity : AppCompatActivity() {
         } else {
             binding.layoutSaveIncoming.visibility = View.GONE
             updatePasteBar()
+        }
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        if (action == Intent.ACTION_GET_CONTENT || action == Intent.ACTION_PICK) {
+            isPickerMode = true
+            pickerAllowMultiple = intent.getBooleanExtra(Intent.EXTRA_ALLOW_MULTIPLE, false)
+            val msg = if (pickerAllowMultiple) {
+                "Tap a file or long-press to select multiple"
+            } else {
+                "Tap a file to select it"
+            }
+            Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+            return
+        }
+        handleIncomingShare(intent)
+    }
+
+    private fun pickStorageItems(items: List<StorageItem>) {
+        if (items.isEmpty()) return
+        if (items.size == 1) {
+            val item = items.first()
+            if (item.backendType == StorageBackendType.LOCAL) {
+                val file = File(item.path)
+                if (file.exists()) {
+                    returnPickedFiles(listOf(file))
+                }
+            } else {
+                downloadAndOpenFile(item) { cached ->
+                    returnPickedFiles(listOf(cached))
+                }
+            }
+            return
+        }
+
+        val progress = showProgressDialog(getString(R.string.downloading), "Preparing ${items.size} files...")
+        lifecycleScope.launch {
+            val resolved = mutableListOf<File>()
+            for (item in items) {
+                if (item.backendType == StorageBackendType.LOCAL) {
+                    val f = File(item.path)
+                    if (f.exists()) resolved.add(f)
+                } else {
+                    val cached = RemoteCacheManager.getCachedFile(this@MainActivity, item)
+                        ?: RemoteCacheManager.downloadToCache(this@MainActivity, currentBackend, item)
+                    if (cached != null) resolved.add(cached)
+                }
+            }
+            progress.dismiss()
+            if (resolved.isNotEmpty()) {
+                returnPickedFiles(resolved)
+            } else {
+                Toast.makeText(this@MainActivity, R.string.error_downloading, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun returnPickedFiles(files: List<File>) {
+        if (files.isEmpty()) return
+        try {
+            val uris = files.map { file ->
+                FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            }
+            val resultIntent = Intent().apply {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                if (uris.size == 1) {
+                    setDataAndType(uris.first(), getMimeType(files.first().extension))
+                } else {
+                    data = uris.first()
+                    val clip = android.content.ClipData.newUri(contentResolver, "Picked files", uris.first())
+                    for (i in 1 until uris.size) {
+                        clip.addItem(android.content.ClipData.Item(uris[i]))
+                    }
+                    clipData = clip
+                }
+            }
+            setResult(Activity.RESULT_OK, resultIntent)
+            finish()
+        } catch (e: Exception) {
+            Toast.makeText(this, "Cannot select file: ${e.message}", Toast.LENGTH_SHORT).show()
         }
     }
 
