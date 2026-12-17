@@ -28,6 +28,7 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.webkit.MimeTypeMap
 import com.nulldnx.explorer.util.NetworkHelper
 import com.nulldnx.explorer.util.IncomingShareHelper
@@ -201,20 +202,11 @@ class MainActivity : AppCompatActivity() {
 
         // Search Button
         binding.btnSearch.setOnClickListener {
-            if (binding.searchBar.visibility == View.VISIBLE) {
-                binding.searchBar.visibility = View.GONE
-                binding.etSearch.setText("")
-                renderFiles(currentFiles)
-            } else {
-                binding.searchBar.visibility = View.VISIBLE
-                binding.etSearch.requestFocus()
-            }
+            setSearchVisible(binding.searchBar.visibility != View.VISIBLE)
         }
 
         binding.btnCloseSearch.setOnClickListener {
-            binding.searchBar.visibility = View.GONE
-            binding.etSearch.setText("")
-            renderFiles(currentFiles)
+            setSearchVisible(false)
         }
 
         binding.etSearch.addTextChangedListener(object : TextWatcher {
@@ -319,9 +311,7 @@ class MainActivity : AppCompatActivity() {
                     return
                 }
                 if (binding.searchBar.visibility == View.VISIBLE) {
-                    binding.searchBar.visibility = View.GONE
-                    binding.etSearch.setText("")
-                    renderFiles(currentFiles)
+                    setSearchVisible(false)
                     return
                 }
                 if (incomingSharedItems.isNotEmpty()) {
@@ -336,6 +326,23 @@ class MainActivity : AppCompatActivity() {
                 finish()
             }
         })
+    }
+
+    private fun setSearchVisible(visible: Boolean) {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        if (visible) {
+            binding.searchBar.visibility = View.VISIBLE
+            binding.etSearch.post {
+                binding.etSearch.requestFocus()
+                imm.showSoftInput(binding.etSearch, InputMethodManager.SHOW_IMPLICIT)
+            }
+        } else {
+            imm.hideSoftInputFromWindow(binding.etSearch.windowToken, 0)
+            binding.etSearch.clearFocus()
+            binding.searchBar.visibility = View.GONE
+            binding.etSearch.setText("")
+            renderFiles(currentFiles)
+        }
     }
 
     private fun checkAndRequestStoragePermissions() {
